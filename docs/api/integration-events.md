@@ -20,6 +20,8 @@ Every event uses a stable envelope:
 }
 ```
 
+Machine-readable schemas and examples are in [`contracts/events`](../../contracts/events/README.md). `subjectRevision`, `causationId`, and `tenantId` are optional in the envelope; no producer sets `causationId` or `tenantId` yet.
+
 `eventId` is globally unique and is the consumer idempotency key. `occurredAt` is the business occurrence time, not a guarantee of delivery order. `subjectRevision` increases with each change to the subject; a consumer ignores an event whose revision is not higher than the one it has applied. Sensitive user data and credentials are prohibited unless explicitly approved.
 
 ## Initial event catalog
@@ -27,9 +29,11 @@ Every event uses a stable envelope:
 | Event type | Producer | Expected consumers | Purpose |
 | --- | --- | --- | --- |
 | `identity.user-disabled.v1` | Identity | Device, Telemetry, Notification | Remove or restrict locally projected access |
+| `identity.user-deleted.v1` | Identity | Device, Telemetry, Notification | Remove memberships and anonymize or delete User projections |
 | `device.registered.v1` | Device | Telemetry, Notification | Initialize downstream device awareness |
 | `device.metadata-changed.v1` | Device | Telemetry, Notification | Update required projections |
 | `device.removed.v1` | Device | Telemetry, Notification | Stop new processing while retaining governed history |
+| `device.access-granted.v1` | Device | Telemetry, Notification | Update the local `device_access` projection |
 | `device.command-requested.v1` | Device | Device MQTT adapter | Deliver desired action to a device |
 | `device.command-status-changed.v1` | Device | Notification | Inform the user about important command outcomes |
 | `telemetry.reported-state-updated.v1` | Telemetry | Device, Notification | Update latest reported state and browser view |

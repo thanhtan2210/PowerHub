@@ -97,6 +97,16 @@ jobs:
             kubectl kustomize "deploy/kubernetes/$directory" > /dev/null
           done
 
+  openapi-compatibility:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Published OpenAPI contracts do not break existing clients
+        run: bash scripts/check-openapi-breaking.sh "origin/${{ github.base_ref }}"
+
   traceability:
     runs-on: ubuntu-24.04
     steps:
