@@ -1,6 +1,7 @@
 # ADR 0017: Outbox Delivery per Destination
 
-- Status: Proposed
+- Status: Accepted
+- Accepted: 2026-11-01 by @thanhtan2210
 - Date: 2026-10-19
 
 ## Context
@@ -25,7 +26,7 @@ ADR 0003 fixes the Outbox pattern and at-least-once delivery over internal HTTP 
 - Adding a consumer is a configuration change, and it starts from a complete history without a separate backfill.
 - Events produced before this change, and before Telemetry exists, are delivered once Telemetry is configured.
 - Ordering is per attempt, not guaranteed: a retried event can arrive after a later one. Device events carry `subjectRevision`, and consumers that care about order compare it, as the integration event contract states.
-- An outage of any length does not dead-letter events, so a misconfigured destination shows up as growing backlog age rather than as dead letters. Alert on `powerhub.outbox.oldest_pending_age`.
+- An outage of any length does not dead-letter events, so a misconfigured destination shows up as growing backlog age rather than as dead letters. Detecting such an incident therefore depends on an alert on `powerhub.outbox.oldest_pending_age`; that alert does not exist yet and is part of the Telemetry slice. Until it does, an outage or misconfiguration goes unnoticed unless someone reads the metric.
 - Pause state is held per replica in memory, so each replica probes separately and a restart probes at once. This costs a few extra requests and needs no new table.
 - Retention of the log needs a policy before production (INT-010); until then it grows with every change.
 - An unknown destination in a delivery row, for example after one is removed from configuration, is left untouched rather than failed.
