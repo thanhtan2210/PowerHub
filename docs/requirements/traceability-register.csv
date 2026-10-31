@@ -203,7 +203,7 @@ INT-005,MUST,1.2,@thanhtan2210,PR 9,ADR 0017,device:OutboxRelayTests.A_rejected_
 INT-006,MUST,1.2,@thanhtan2210,PR 9,ADR 0017,file:src/services/device/PowerHub.Device/Features/OutboxRelay.cs,inspection,Pending,,2026-10-19 83a6ca1,Metrics are exported; not yet observed in a telemetry backend.
 INT-007,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 INT-008,MUST,1.2,@thanhtan2210,PR 9,ADR 0015,device:OutboxRelayTests.A_refused_token_is_replaced_before_the_retry; identity:ServiceTokenTests.Registered_client_receives_a_short_lived_token_for_its_audience,CI,Pending,,2026-10-19 83a6ca1,The publisher authenticates with a service token and a timeout; no receiver verifies it yet.
-INT-009,MUST,1.2,@thanhtan2210,,,,,Pending,,,
+INT-009,MUST,1.2,@thanhtan2210,,,contract:EventSchemaTests.Every_schema_has_valid_and_invalid_examples; device:EventContractTests.Every_event_of_a_device_lifecycle_satisfies_its_published_schema,,Pending,,,Event schemas are versioned and Device events satisfy them; nothing yet detects an incompatible edit to an existing version.
 INT-010,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 INT-011,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 MQTT-001,MUST,1.2,@thanhtan2210,,,,,Pending,,,

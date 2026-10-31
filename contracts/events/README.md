@@ -8,6 +8,7 @@ Machine-readable form of the [integration event contract](../../docs/api/integra
 | [device.metadata-changed.v1](device.metadata-changed.v1.schema.json) | Device | Yes |
 | [device.removed.v1](device.removed.v1.schema.json) | Device | Yes |
 | [device.access-granted.v1](device.access-granted.v1.schema.json) | Device | No: sharing endpoints do not exist yet |
+| [device.access-revoked.v1](device.access-revoked.v1.schema.json) | Device | No: sharing endpoints do not exist yet |
 | [identity.user-deleted.v1](identity.user-deleted.v1.schema.json) | Identity | No: Identity has no Outbox yet |
 
 `examples/valid` must be accepted and `examples/invalid` must be rejected; `tests/contract` enforces both. An example file is matched to the schema whose name its file name starts with. `PowerHub.Device.Tests` also validates the events the service really writes.

@@ -20,7 +20,7 @@ Every event uses a stable envelope:
 }
 ```
 
-Machine-readable schemas and examples are in [`contracts/events`](../../contracts/events/README.md). `subjectRevision`, `causationId`, and `tenantId` are optional in the envelope; no producer sets `causationId` or `tenantId` yet.
+Machine-readable schemas and examples are in [`contracts/events`](../../contracts/events/README.md). `tenantId` and `causationId` are optional and are not emitted today: no household boundary exists to name, and Device events start from user requests, so they have no parent message. `subjectRevision` is optional in the envelope and required on every `device.*` event.
 
 `eventId` is globally unique and is the consumer idempotency key. `occurredAt` is the business occurrence time, not a guarantee of delivery order. `subjectRevision` increases with each change to the subject; a consumer ignores an event whose revision is not higher than the one it has applied. Sensitive user data and credentials are prohibited unless explicitly approved.
 
@@ -34,6 +34,7 @@ Machine-readable schemas and examples are in [`contracts/events`](../../contract
 | `device.metadata-changed.v1` | Device | Telemetry, Notification | Update required projections |
 | `device.removed.v1` | Device | Telemetry, Notification | Stop new processing while retaining governed history |
 | `device.access-granted.v1` | Device | Telemetry, Notification | Update the local `device_access` projection |
+| `device.access-revoked.v1` | Device | Telemetry, Notification | Remove the access from the local `device_access` projection |
 | `device.command-requested.v1` | Device | Device MQTT adapter | Deliver desired action to a device |
 | `device.command-status-changed.v1` | Device | Notification | Inform the user about important command outcomes |
 | `telemetry.reported-state-updated.v1` | Telemetry | Device, Notification | Update latest reported state and browser view |
