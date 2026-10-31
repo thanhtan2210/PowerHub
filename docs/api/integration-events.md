@@ -12,6 +12,7 @@ Every event uses a stable envelope:
   "occurredAt": "2026-09-12T08:30:00Z",
   "producer": "telemetry-service",
   "subject": "threshold/01991c3e-9a1b-7000-8000-000000000002",
+  "subjectRevision": 3,
   "correlationId": "opaque-correlation-value",
   "causationId": "optional-parent-message-id",
   "tenantId": "authorized-boundary-id",
@@ -19,7 +20,7 @@ Every event uses a stable envelope:
 }
 ```
 
-`eventId` is globally unique and is the consumer idempotency key. `occurredAt` is the business occurrence time, not a guarantee of delivery order. Sensitive user data and credentials are prohibited unless explicitly approved.
+`eventId` is globally unique and is the consumer idempotency key. `occurredAt` is the business occurrence time, not a guarantee of delivery order. `subjectRevision` increases with each change to the subject; a consumer ignores an event whose revision is not higher than the one it has applied. Sensitive user data and credentials are prohibited unless explicitly approved.
 
 ## Initial event catalog
 

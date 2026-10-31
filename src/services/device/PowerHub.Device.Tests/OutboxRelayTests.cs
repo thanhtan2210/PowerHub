@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -193,6 +194,26 @@ public sealed class OutboxRelayTests(DeviceApp app)
 
         Assert.Equal(2, harness.Network.TokenRequests);
         Assert.NotNull(Assert.Single(await DeliveriesAsync(destination)).DeliveredAt);
+    }
+
+    [Fact]
+    public async Task Events_carry_the_device_revision_so_consumers_can_ignore_stale_ones()
+    {
+        var client = app.ClientFor(Guid.NewGuid());
+        var created = await client.PostAsJsonAsync("/api/v1/devices", new { name = "Heater", kind = "plug" }, Ct);
+        created.EnsureSuccessStatusCode();
+        var deviceId = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("device").GetProperty("id").GetGuid();
+        (await client.DeleteAsync(new Uri($"/api/v1/devices/{deviceId}", UriKind.Relative), Ct)).EnsureSuccessStatusCode();
+
+        var payloads = await app.WithDbAsync(db => db.Outbox
+            .Where(message => message.Subject == $"device/{deviceId}")
+            .OrderBy(message => message.Id)
+            .Select(message => message.Payload)
+            .ToListAsync(Ct));
+
+        Assert.Equal(
+            [1, 2],
+            payloads.Select(payload => JsonDocument.Parse(payload).RootElement.GetProperty("subjectRevision").GetInt32()));
     }
 
     [Fact]

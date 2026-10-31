@@ -43,9 +43,13 @@ public sealed class ChangeRecorder(DeviceDb db, TimeProvider time, IHttpContextA
         });
     }
 
-    /// <summary>Events carry identifiers and the facts consumers need, not whole records.</summary>
-    public void Publish(string eventType, Guid deviceId, object data)
+    /// <summary>
+    /// Events carry identifiers and the facts consumers need, not whole records. The revision
+    /// lets a consumer ignore an event that arrives after a later one for the same device.
+    /// </summary>
+    public void Publish(string eventType, DeviceRecord device, object data)
     {
+        var deviceId = device.Id;
         var eventId = Guid.CreateVersion7();
         var now = time.GetUtcNow();
         var subject = $"device/{deviceId}";
@@ -64,6 +68,7 @@ public sealed class ChangeRecorder(DeviceDb db, TimeProvider time, IHttpContextA
                     occurredAt = now,
                     producer = "device-service",
                     subject,
+                    subjectRevision = device.Version,
                     correlationId = CorrelationId,
                     data,
                 },
