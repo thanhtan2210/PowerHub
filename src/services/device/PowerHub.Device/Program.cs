@@ -13,7 +13,7 @@ var generatingOpenApi = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocum
 
 builder.AddPowerHubServiceDefaults(
     "device-service",
-    tracing => tracing.AddNpgsql(),
+    tracing => tracing.AddNpgsql().AddSource(OutboxRelay.ActivitySourceName),
     metrics => metrics.AddMeter("Npgsql").AddMeter(MqttAuthMetrics.MeterName));
 builder.AddPowerHubJwtBearer(validateOnStart: !generatingOpenApi);
 
@@ -28,6 +28,9 @@ builder.Services.AddPowerHubServiceTokens();
 var outbox = builder.Services.AddOptions<OutboxOptions>()
     .BindConfiguration(OutboxOptions.Section)
     .ValidateDataAnnotations()
+    .Validate(
+        settings => settings.LeaseSeconds > settings.DeliveryBudget.TotalSeconds,
+        "Outbox LeaseSeconds must exceed twice TimeoutSeconds: one delivery can wait for a token and then for the receiver.")
     .Validate(
         OutboxOptions.HasValidDestinations,
         "Each Outbox destination needs a name of at most 50 characters, an absolute BaseUrl, an Audience, and event types.")

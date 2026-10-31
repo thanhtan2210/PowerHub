@@ -60,6 +60,7 @@ public sealed class DeviceDb(DbContextOptions<DeviceDb> options) : DbContext(opt
             outbox.Property(o => o.EventType).HasMaxLength(100);
             outbox.Property(o => o.Subject).HasMaxLength(100);
             outbox.Property(o => o.Payload).HasColumnType("jsonb");
+            outbox.Property(o => o.TraceParent).HasMaxLength(55);
         });
 
         modelBuilder.Entity<OutboxDelivery>(delivery =>

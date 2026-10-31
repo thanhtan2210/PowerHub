@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Http.Headers;
@@ -32,6 +34,9 @@ public sealed class OutboxOptions
 
     [Range(1, 60)]
     public int TimeoutSeconds { get; set; } = 10;
+
+    /// <summary>The longest one delivery can take: a token request, then the delivery itself.</summary>
+    public TimeSpan DeliveryBudget => TimeSpan.FromSeconds(2 * TimeoutSeconds);
 
     /// <summary>Receiving services by name; the name is stored with each delivery (ADR 0017).</summary>
     public IDictionary<string, OutboxDestination> Destinations { get; } = new Dictionary<string, OutboxDestination>(StringComparer.Ordinal);
@@ -115,15 +120,20 @@ public sealed class OutboxRelay(
 {
     public const string HttpClientName = "powerhub-outbox";
     public const string EventsPath = "internal/v1/events";
+    public const string ActivitySourceName = "PowerHub.Device.Outbox";
 
     private const int FanOutBatch = 500;
     private const int MaxErrorLength = 500;
+    private static readonly ActivitySource Activities = new(ActivitySourceName);
     private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan LongestRetry = TimeSpan.FromMinutes(10);
 
+    private readonly ConcurrentDictionary<string, Pause> _pauses = new(StringComparer.Ordinal);
+
     /// <summary>
-    /// One pass: records deliveries for new events, claims and delivers the due ones, and
-    /// reports the backlog. Returns how many deliveries were attempted.
+    /// One pass: records deliveries for new events, delivers the due ones to each destination
+    /// independently, so a slow one cannot hold up the others, and reports the backlog.
+    /// Returns how many deliveries were attempted.
     /// </summary>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken)
     {
@@ -137,22 +147,73 @@ public sealed class OutboxRelay(
         var db = scope.ServiceProvider.GetRequiredService<DeviceDb>();
 
         await FanOutAsync(db, settings, cancellationToken);
-        var (claimed, lease) = await ClaimAsync(db, settings, cancellationToken);
-
-        var messageIds = claimed.Select(delivery => delivery.MessageId).Distinct().ToList();
-        var payloads = await db.Outbox
-            .Where(message => messageIds.Contains(message.Id))
-            .ToDictionaryAsync(message => message.Id, message => message.Payload, cancellationToken);
-
-        foreach (var delivery in claimed)
-        {
-            var outcome = await DeliverAsync(settings.Destinations[delivery.Destination], payloads[delivery.MessageId], cancellationToken);
-            await RecordAsync(db, delivery, lease, outcome, settings, cancellationToken);
-        }
+        var attempted = await Task.WhenAll(settings.Destinations.Select(
+            pair => DeliverToAsync(pair.Key, pair.Value, settings, cancellationToken)));
 
         await ReportBacklogAsync(db, settings, cancellationToken);
-        return claimed.Count;
+        return attempted.Sum();
     }
+
+    private async Task<int> DeliverToAsync(
+        string name, OutboxDestination destination, OutboxOptions settings, CancellationToken cancellationToken)
+    {
+        if (_pauses.TryGetValue(name, out var pause) && pause.Until > time.GetUtcNow())
+        {
+            return 0;
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DeviceDb>();
+
+        var (claimed, lease) = await ClaimAsync(db, name, settings, cancellationToken);
+        var messageIds = claimed.Select(delivery => delivery.MessageId).ToList();
+        var messages = await db.Outbox
+            .Where(message => messageIds.Contains(message.Id))
+            .ToDictionaryAsync(message => message.Id, cancellationToken);
+
+        var attempted = 0;
+        foreach (var delivery in claimed)
+        {
+            // Never start what could outlast the lease: another replica would send it as well.
+            if (time.GetUtcNow() + settings.DeliveryBudget >= lease)
+            {
+                break;
+            }
+
+            var outcome = await DeliverAsync(destination, delivery, messages[delivery.MessageId], cancellationToken);
+            attempted++;
+            await RecordAsync(db, delivery, lease, outcome, settings, cancellationToken);
+
+            if (outcome.Kind == OutcomeKind.Unavailable)
+            {
+                PauseDestination(name, outcome.Error);
+                break;
+            }
+
+            _pauses.TryRemove(name, out _);
+        }
+
+        await ReleaseAsync(db, name, messageIds, lease, cancellationToken);
+        return attempted;
+    }
+
+    /// <summary>Waits longer after each consecutive failure; this replica probes again afterwards.</summary>
+    private void PauseDestination(string name, string error)
+    {
+        var failures = _pauses.TryGetValue(name, out var previous) ? previous.Failures + 1 : 1;
+        _pauses[name] = new Pause(failures, time.GetUtcNow() + Backoff(failures));
+        if (failures == 1)
+        {
+            logger.LogWarning("Pausing delivery to {Destination}: {Error}", name, error);
+        }
+    }
+
+    /// <summary>Hands back whatever this pass claimed but did not attempt.</summary>
+    private static Task<int> ReleaseAsync(
+        DeviceDb db, string name, List<Guid> messageIds, DateTimeOffset lease, CancellationToken cancellationToken) =>
+        db.Deliveries
+            .Where(row => row.Destination == name && messageIds.Contains(row.MessageId) && row.LockedUntil == lease)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.LockedUntil, (DateTimeOffset?)null), cancellationToken);
 
     /// <summary>Exponential from one second, capped at ten minutes, with ±20 % jitter.</summary>
     public static TimeSpan Backoff(int attempts)
@@ -190,20 +251,19 @@ public sealed class OutboxRelay(
     /// one short transaction; delivery happens after it commits (DATA-CON-002).
     /// </summary>
     private async Task<(List<OutboxDelivery> Claimed, DateTimeOffset Lease)> ClaimAsync(
-        DeviceDb db, OutboxOptions settings, CancellationToken cancellationToken)
+        DeviceDb db, string destination, OutboxOptions settings, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         // Whole milliseconds survive the round trip to PostgreSQL exactly, so the lease can fence updates.
         var leaseTicks = (now + TimeSpan.FromSeconds(settings.LeaseSeconds)).UtcTicks;
         var lease = new DateTimeOffset(leaseTicks - (leaseTicks % TimeSpan.TicksPerMillisecond), TimeSpan.Zero);
-        var names = settings.Destinations.Keys.ToArray();
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var claimed = await db.Deliveries
             .FromSql(
                 $"""
                 SELECT * FROM outbox_deliveries
-                WHERE destination = ANY({names})
+                WHERE destination = {destination}
                   AND delivered_at IS NULL AND dead_lettered_at IS NULL
                   AND next_attempt_at <= {now}
                   AND (locked_until IS NULL OR locked_until <= {now})
@@ -224,16 +284,28 @@ public sealed class OutboxRelay(
         return (claimed, lease);
     }
 
-    private async Task<Outcome> DeliverAsync(OutboxDestination destination, string payload, CancellationToken cancellationToken)
+    private async Task<Outcome> DeliverAsync(
+        OutboxDestination destination, OutboxDelivery delivery, OutboxMessage message, CancellationToken cancellationToken)
     {
+        // Continues the trace of the change that produced the event, however much later this runs.
+        ActivityContext.TryParse(message.TraceParent, null, out var origin);
+        using var activity = Activities.StartActivity("outbox deliver", ActivityKind.Producer, origin);
+        activity?.SetTag("messaging.destination.name", delivery.Destination);
+        activity?.SetTag("messaging.message.id", message.Id);
+
         try
         {
             var token = await tokens.GetTokenAsync(destination.Audience, cancellationToken);
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"{destination.BaseUrl.TrimEnd('/')}/{EventsPath}"))
             {
-                Content = new StringContent(payload, Encoding.UTF8, "application/json"),
+                Content = new StringContent(message.Payload, Encoding.UTF8, "application/json"),
             };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var traceParent = activity?.Id ?? message.TraceParent;
+            if (traceParent is not null)
+            {
+                request.Headers.TryAddWithoutValidation("traceparent", traceParent);
+            }
 
             using var response = await httpClients.CreateClient(HttpClientName).SendAsync(request, cancellationToken);
             if (response.IsSuccessStatusCode)
@@ -246,16 +318,27 @@ public sealed class OutboxRelay(
                 tokens.Invalidate(destination.Audience);
             }
 
-            // A client error other than these cannot succeed by sending the same request again.
             var status = (int)response.StatusCode;
-            var permanent = status is >= 400 and < 500 and not (401 or 408 or 429);
-            return new Outcome(false, permanent, $"HTTP {status}");
+            activity?.SetStatus(ActivityStatusCode.Error, $"HTTP {status}");
+            return new Outcome(Classify(status), $"HTTP {status}");
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            return new Outcome(false, false, $"{exception.GetType().Name}: {exception.Message}");
+            activity?.SetStatus(ActivityStatusCode.Error, exception.GetType().Name);
+            return new Outcome(OutcomeKind.Unavailable, $"{exception.GetType().Name}: {exception.Message}");
         }
     }
+
+    /// <summary>
+    /// Separates what is wrong with this event from what is wrong with the destination. A
+    /// problem at the destination says nothing about the event, so it costs the event no attempt.
+    /// </summary>
+    private static OutcomeKind Classify(int status) => status switch
+    {
+        400 or 410 or 413 or 415 or 422 => OutcomeKind.Rejected,
+        401 or 403 or 404 or 405 or 408 or 429 or 502 or 503 or 504 => OutcomeKind.Unavailable,
+        _ => OutcomeKind.Failed,
+    };
 
     /// <summary>Updates the row only while this pass's lease is still on it.</summary>
     private async Task RecordAsync(
@@ -265,7 +348,7 @@ public sealed class OutboxRelay(
         var held = db.Deliveries.Where(row =>
             row.Destination == delivery.Destination && row.MessageId == delivery.MessageId && row.LockedUntil == lease);
 
-        if (outcome.Delivered)
+        if (outcome.Kind == OutcomeKind.Delivered)
         {
             await held.ExecuteUpdateAsync(
                 setters => setters
@@ -277,11 +360,22 @@ public sealed class OutboxRelay(
             return;
         }
 
+        var error = outcome.Error.Length > MaxErrorLength ? outcome.Error[..MaxErrorLength] : outcome.Error;
+        if (outcome.Kind == OutcomeKind.Unavailable)
+        {
+            await held.ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(row => row.LastError, error)
+                    .SetProperty(row => row.LockedUntil, (DateTimeOffset?)null),
+                cancellationToken);
+            metrics.Failed(delivery.Destination);
+            return;
+        }
+
         var attempts = delivery.Attempts + 1;
-        var deadLetter = outcome.Permanent || attempts >= settings.MaxAttempts;
+        var deadLetter = outcome.Kind == OutcomeKind.Rejected || attempts >= settings.MaxAttempts;
         DateTimeOffset? deadLetteredAt = deadLetter ? now : null;
         var nextAttemptAt = now + Backoff(attempts);
-        var error = outcome.Error.Length > MaxErrorLength ? outcome.Error[..MaxErrorLength] : outcome.Error;
 
         await held.ExecuteUpdateAsync(
             setters => setters
@@ -333,10 +427,26 @@ public sealed class OutboxRelay(
         })]);
     }
 
-    private sealed record Outcome(bool Delivered, bool Permanent, string Error)
+    private enum OutcomeKind
     {
-        public static readonly Outcome Success = new(true, false, "");
+        Delivered,
+
+        /// <summary>The receiver refused this event; sending it again cannot help.</summary>
+        Rejected,
+
+        /// <summary>The receiver could not process this event; it may succeed on a retry.</summary>
+        Failed,
+
+        /// <summary>The destination cannot take any event right now.</summary>
+        Unavailable,
     }
+
+    private sealed record Outcome(OutcomeKind Kind, string Error)
+    {
+        public static readonly Outcome Success = new(OutcomeKind.Delivered, "");
+    }
+
+    private sealed record Pause(int Failures, DateTimeOffset Until);
 }
 
 /// <summary>Runs the relay on a fixed interval, and back to back while full batches keep coming.</summary>
@@ -362,7 +472,7 @@ public sealed class OutboxRelayService(OutboxRelay relay, IOptions<OutboxOptions
                 {
                     attempted = await relay.RunOnceAsync(stoppingToken);
                 }
-                while (attempted == settings.BatchSize);
+                while (attempted >= settings.BatchSize);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

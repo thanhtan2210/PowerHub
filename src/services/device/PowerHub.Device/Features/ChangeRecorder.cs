@@ -59,6 +59,7 @@ public sealed class ChangeRecorder(DeviceDb db, TimeProvider time, IHttpContextA
             EventType = eventType,
             Subject = subject,
             OccurredAt = now,
+            TraceParent = Activity.Current?.IdFormat == ActivityIdFormat.W3C ? Activity.Current.Id : null,
             Payload = JsonSerializer.Serialize(
                 new
                 {

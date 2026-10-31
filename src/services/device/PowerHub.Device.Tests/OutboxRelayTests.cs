@@ -63,11 +63,10 @@ public sealed class OutboxRelayTests(DeviceApp app)
 
         await harness.Relay.RunOnceAsync(Ct);
         var failed = Assert.Single(await DeliveriesAsync(destination));
-        Assert.Equal(1, failed.Attempts);
+        Assert.Equal(0, failed.Attempts);
         Assert.Equal("HTTP 503", failed.LastError);
         Assert.Null(failed.DeliveredAt);
         Assert.Null(failed.LockedUntil);
-        Assert.InRange(failed.NextAttemptAt - harness.Time.Now, TimeSpan.FromSeconds(0.79), TimeSpan.FromSeconds(1.21));
 
         // Not due yet: nothing is sent.
         await harness.Relay.RunOnceAsync(Ct);
@@ -197,6 +196,152 @@ public sealed class OutboxRelayTests(DeviceApp app)
     }
 
     [Fact]
+    public async Task A_failing_event_is_retried_after_its_own_backoff()
+    {
+        var eventType = NewEventType();
+        await AddEventsAsync(eventType, 1);
+        var destination = NewDestination();
+        using var harness = new Harness(app, options => Subscribe(options, destination, eventType));
+        harness.Network.Respond = _ => HttpStatusCode.InternalServerError;
+
+        await harness.Relay.RunOnceAsync(Ct);
+
+        var row = Assert.Single(await DeliveriesAsync(destination));
+        Assert.Equal(1, row.Attempts);
+        Assert.InRange(row.NextAttemptAt - harness.Time.Now, TimeSpan.FromSeconds(0.79), TimeSpan.FromSeconds(1.21));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task An_unavailable_destination_costs_events_no_attempts(HttpStatusCode status)
+    {
+        var eventType = NewEventType();
+        var eventIds = await AddEventsAsync(eventType, 3);
+        var destination = NewDestination();
+        using var harness = new Harness(app, options =>
+        {
+            options.MaxAttempts = 2;
+            Subscribe(options, destination, eventType);
+        });
+        harness.Network.Respond = _ => status;
+
+        // An outage far longer than the attempt limit would allow.
+        for (var pass = 0; pass < 6; pass++)
+        {
+            await harness.Relay.RunOnceAsync(Ct);
+            harness.Time.Now += TimeSpan.FromMinutes(15);
+        }
+
+        Assert.All(await DeliveriesAsync(destination), row =>
+        {
+            Assert.Equal(0, row.Attempts);
+            Assert.Null(row.DeadLetteredAt);
+            Assert.Null(row.LockedUntil);
+        });
+        // Each pass probes with one event rather than sending the whole batch.
+        Assert.Equal(6, harness.Network.Received.Count);
+
+        harness.Network.Respond = _ => HttpStatusCode.Accepted;
+        await harness.Relay.RunOnceAsync(Ct);
+
+        Assert.All(await DeliveriesAsync(destination), row => Assert.NotNull(row.DeliveredAt));
+        Assert.Subset(harness.Network.EventsAt(destination).ToHashSet(), eventIds.ToHashSet());
+    }
+
+    [Fact]
+    public async Task A_paused_destination_is_not_called_until_the_pause_ends()
+    {
+        var eventType = NewEventType();
+        await AddEventsAsync(eventType, 1);
+        var destination = NewDestination();
+        using var harness = new Harness(app, options => Subscribe(options, destination, eventType));
+        harness.Network.Respond = _ => HttpStatusCode.ServiceUnavailable;
+
+        await harness.Relay.RunOnceAsync(Ct);
+        await harness.Relay.RunOnceAsync(Ct);
+        Assert.Single(harness.Network.Received);
+
+        harness.Time.Now += TimeSpan.FromSeconds(2);
+        await harness.Relay.RunOnceAsync(Ct);
+        Assert.Equal(2, harness.Network.Received.Count);
+    }
+
+    [Fact]
+    public async Task A_slow_destination_does_not_hold_up_another()
+    {
+        var eventType = NewEventType();
+        await AddEventsAsync(eventType, 1);
+        string slow = NewDestination(), healthy = NewDestination();
+        using var harness = new Harness(app, options =>
+        {
+            Subscribe(options, slow, eventType);
+            Subscribe(options, healthy, eventType);
+        });
+        var healthyReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Network.BeforeResponse = async destination =>
+        {
+            if (destination == healthy)
+            {
+                healthyReached.TrySetResult();
+            }
+            else
+            {
+                // Finishes only if the other destination is served in the meantime.
+                await healthyReached.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            }
+        };
+
+        await harness.Relay.RunOnceAsync(Ct);
+
+        Assert.All(await DeliveriesAsync(slow, healthy), row => Assert.NotNull(row.DeliveredAt));
+    }
+
+    [Fact]
+    public async Task Nothing_is_started_that_could_outlast_the_lease()
+    {
+        var eventType = NewEventType();
+        await AddEventsAsync(eventType, 5);
+        var destination = NewDestination();
+        using var harness = new Harness(app, options =>
+        {
+            options.LeaseSeconds = 60;
+            options.TimeoutSeconds = 10;
+            Subscribe(options, destination, eventType);
+        });
+        harness.Network.BeforeResponse = _ =>
+        {
+            harness.Time.Now += TimeSpan.FromSeconds(30);
+            return Task.CompletedTask;
+        };
+
+        await harness.Relay.RunOnceAsync(Ct);
+
+        Assert.Equal(2, harness.Network.Received.Count);
+        var rows = await DeliveriesAsync(destination);
+        Assert.Equal(2, rows.Count(row => row.DeliveredAt is not null));
+        // The rest are handed back, not left locked until the lease runs out.
+        Assert.All(rows, row => Assert.Null(row.LockedUntil));
+    }
+
+    [Fact]
+    public async Task Delivery_continues_the_trace_of_the_change()
+    {
+        var eventType = NewEventType();
+        var eventId = Assert.Single(await AddEventsAsync(eventType, 1));
+        const string traceId = "0af7651916cd43dd8448eb211c80319c";
+        await app.WithDbAsync(db => db.Outbox.Where(message => message.Id == eventId).ExecuteUpdateAsync(
+            setters => setters.SetProperty(message => message.TraceParent, $"00-{traceId}-b7ad6b7169203331-01"), Ct));
+        var destination = NewDestination();
+        using var harness = new Harness(app, options => Subscribe(options, destination, eventType));
+
+        await harness.Relay.RunOnceAsync(Ct);
+
+        Assert.Contains(traceId, Assert.Single(harness.Network.Received).TraceParent, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Events_carry_the_device_revision_so_consumers_can_ignore_stale_ones()
     {
         var client = app.ClientFor(Guid.NewGuid());
@@ -271,7 +416,7 @@ public sealed class OutboxRelayTests(DeviceApp app)
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private sealed record Received(string Destination, Guid EventId, string? Token);
+    private sealed record Received(string Destination, Guid EventId, string? Token, string? TraceParent);
 
     /// <summary>Stands in for Identity's token endpoint and for every destination.</summary>
     private sealed class FakeNetwork : HttpMessageHandler, IHttpClientFactory
@@ -281,6 +426,9 @@ public sealed class OutboxRelayTests(DeviceApp app)
 
         /// <summary>The response for the nth delivery attempt across all destinations.</summary>
         public Func<int, HttpStatusCode> Respond { get; set; } = _ => HttpStatusCode.Accepted;
+
+        /// <summary>Runs after a delivery arrives and before it is answered.</summary>
+        public Func<string, Task> BeforeResponse { get; set; } = _ => Task.CompletedTask;
 
         public ConcurrentQueue<Received> Received => _received;
 
@@ -305,7 +453,9 @@ public sealed class OutboxRelayTests(DeviceApp app)
             Assert.Equal("/internal/v1/events", request.RequestUri.AbsolutePath);
             var eventId = JsonDocument.Parse(body).RootElement.GetProperty("eventId").GetGuid();
             var destination = request.RequestUri.Host[..^".test".Length];
-            _received.Enqueue(new Received(destination, eventId, request.Headers.Authorization?.Parameter));
+            var traceParent = request.Headers.TryGetValues("traceparent", out var values) ? values.First() : null;
+            _received.Enqueue(new Received(destination, eventId, request.Headers.Authorization?.Parameter, traceParent));
+            await BeforeResponse(destination);
             return new HttpResponseMessage(Respond(_received.Count));
         }
     }

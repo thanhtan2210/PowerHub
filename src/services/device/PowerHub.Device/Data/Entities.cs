@@ -91,6 +91,9 @@ public sealed class OutboxMessage
     public string Payload { get; set; } = "";
 
     public DateTimeOffset OccurredAt { get; set; }
+
+    /// <summary>W3C trace context of the change, so delivery continues the same trace.</summary>
+    public string? TraceParent { get; set; }
 }
 
 /// <summary>The delivery of one Outbox event to one configured destination (ADR 0017).</summary>
