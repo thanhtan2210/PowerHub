@@ -44,7 +44,7 @@ FR-DEV-004,MUST,1.2,@thanhtan2210,PR 3,ADR 0012,device:DeviceTests.A_user_cannot
 FR-DEV-005,MUST,1.2,@thanhtan2210,,,,,Pending,,,Sharing endpoints are not implemented.
 FR-DEV-006,MUST,1.2,@thanhtan2210,,,,,Pending,,,Sharing endpoints are not implemented.
 FR-DEV-007,MUST,1.2,@thanhtan2210,PR 3,,device:DeviceTests.A_member_with_view_permission_can_read_but_not_manage,CI,Pending,,2026-10-19 8a299be,"view and manage are exercised; control is not, as commands do not exist yet."
-FR-DEV-008,MUST,1.2,@thanhtan2210,PR 3,ADR 0003,device:DeviceTests.Each_change_records_one_audit_entry_and_one_outbox_event; device:DeviceTests.A_rejected_request_leaves_no_audit_or_outbox_record,CI,Pending,,2026-10-19 8a299be,"Create, update and removal are audited; sharing does not exist yet."
+FR-DEV-008,MUST,1.2,@thanhtan2210,PR 3,ADR 0003,device:DeviceTests.Each_change_records_one_audit_entry_and_one_outbox_event; device:RejectedRequestTests.A_rejected_request_leaves_no_audit_or_outbox_record,CI,Pending,,2026-10-19 8a299be,"Create, update and removal are audited; sharing does not exist yet."
 FR-DEV-009,MUST,1.2,@thanhtan2210,,,,,Pending,,,Administrative device APIs are not implemented.
 FR-DEV-010,MUST,1.2,@thanhtan2210,PR 3; PR 4,ADR 0013,device:DeviceTests.Rotating_issues_a_new_credential_and_revokes_the_old_one; device:MqttAuthTests.Rotation_invalidates_the_previous_credential,CI,Passed,,2026-10-19 8a299be,
 FR-CMD-001,MUST,1.2,@thanhtan2210,,,,,Pending,,,
@@ -188,14 +188,14 @@ DATA-CON-001,MUST,1.2,@thanhtan2210,PR 3,,device:DeviceTests.Update_requires_the
 DATA-CON-002,MUST,1.2,@thanhtan2210,PR 9,ADR 0017,device:OutboxRelayTests.Concurrent_relays_deliver_each_event_once; device:OutboxRelayTests.A_held_delivery_is_left_alone_until_its_lease_expires,CI,Pending,,2026-10-19 83a6ca1,Outbox claiming passes; schedule claiming does not exist yet.
 DATA-CON-003,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 DATA-CON-004,MUST,1.2,@thanhtan2210,,,,,Pending,,,
-DATA-CON-005,MUST,1.2,@thanhtan2210,PR 3,ADR 0003,device:DeviceTests.Each_change_records_one_audit_entry_and_one_outbox_event; device:DeviceTests.A_rejected_request_leaves_no_audit_or_outbox_record,CI,Passed,,2026-10-19 8a299be,
+DATA-CON-005,MUST,1.2,@thanhtan2210,PR 3,ADR 0003,device:DeviceTests.Each_change_records_one_audit_entry_and_one_outbox_event; device:RejectedRequestTests.A_rejected_request_leaves_no_audit_or_outbox_record,CI,Passed,,2026-10-19 8a299be,
 DATA-OPS-001,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 DATA-OPS-002,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 DATA-OPS-003,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 DATA-OPS-004,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 DATA-OPS-005,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 DATA-OPS-006,MUST,1.2,@thanhtan2210,,,,,Pending,,,
-INT-001,MUST,1.2,@thanhtan2210,PR 3,ADR 0003,device:DeviceTests.Each_change_records_one_audit_entry_and_one_outbox_event; device:DeviceTests.A_rejected_request_leaves_no_audit_or_outbox_record,CI,Passed,,2026-10-19 8a299be,
+INT-001,MUST,1.2,@thanhtan2210,PR 3,ADR 0003,device:DeviceTests.Each_change_records_one_audit_entry_and_one_outbox_event; device:RejectedRequestTests.A_rejected_request_leaves_no_audit_or_outbox_record,CI,Passed,,2026-10-19 8a299be,
 INT-002,MUST,1.2,@thanhtan2210,PR 9,ADR 0003; ADR 0017,device:OutboxRelayTests.Each_event_reaches_every_subscribed_destination_once; device:OutboxRelayTests.A_held_delivery_is_left_alone_until_its_lease_expires,CI,Pending,,2026-10-19 83a6ca1,Publisher side passes; consumers with an Inbox do not exist yet.
 INT-003,MUST,1.2,@thanhtan2210,,,,,Pending,,,
 INT-004,MUST,1.2,@thanhtan2210,PR 9,ADR 0017,device:OutboxRelayTests.A_failed_delivery_is_retried_after_a_backoff; device:OutboxRelayTests.Backoff_grows_exponentially_up_to_ten_minutes_with_jitter,CI,Passed,,2026-10-19 83a6ca1,

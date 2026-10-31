@@ -206,21 +206,6 @@ public sealed class DeviceTests(DeviceApp app)
     }
 
     [Fact]
-    public async Task A_rejected_request_leaves_no_audit_or_outbox_record()
-    {
-        using var client = app.ClientFor(Guid.NewGuid());
-        var before = await app.WithDbAsync(async db => (await db.AuditEvents.CountAsync(Ct), await db.Outbox.CountAsync(Ct)));
-
-        var tooLong = await client.PostAsJsonAsync("/api/v1/devices", new { name = new string('x', 101), kind = "plug" }, Ct);
-        var missing = await client.PostAsJsonAsync("/api/v1/devices", new { kind = "plug" }, Ct);
-
-        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
-        Assert.Empty((await client.GetFromJsonAsync<DevicePage>("/api/v1/devices", Ct))!.Items);
-        Assert.Equal(before, await app.WithDbAsync(async db => (await db.AuditEvents.CountAsync(Ct), await db.Outbox.CountAsync(Ct))));
-    }
-
-    [Fact]
     public async Task Listing_pages_through_only_the_callers_devices()
     {
         using var client = app.ClientFor(Guid.NewGuid());
