@@ -10,10 +10,11 @@ GATEWAY="${GATEWAY:-http://localhost:8080}"
 MAILPIT="${MAILPIT:-http://localhost:8025}"
 BROKER_CONTAINER="${BROKER_CONTAINER:-powerhub-mqtt-1}"
 CACHE_SECONDS="${CACHE_SECONDS:-30}"
+PYTHON="${PYTHON:-python3}"
 PASSWORD="correct horse battery staple"
 failures=0
 
-json() { python -c "import sys,json; print(json.load(sys.stdin)$1)"; }
+json() { "$PYTHON" -c "import sys,json; print(json.load(sys.stdin)$1)"; }
 
 check() { # check <description> <expected> <actual>
   if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1 (expected $2, got $3)"; failures=$((failures + 1)); fi
@@ -39,7 +40,7 @@ curl -fsS -o /dev/null -X POST "$GATEWAY/api/v1/auth/register" -H 'Content-Type:
   -d "{\"email\":\"$email\",\"password\":\"$PASSWORD\",\"displayName\":\"MQTT check\"}"
 token=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  token=$(MAILPIT="$MAILPIT" EMAIL="$email" python - <<'PY'
+  token=$(MAILPIT="$MAILPIT" EMAIL="$email" "$PYTHON" - <<'PY'
 import json, os, re, urllib.request
 base = os.environ["MAILPIT"]
 for message in json.load(urllib.request.urlopen(base + "/api/v1/messages?limit=50"))["messages"]:

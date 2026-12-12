@@ -61,7 +61,7 @@ Written to the Outbox in the same transaction as the change, using the [integrat
 
 The Outbox relay delivers them ([ADR 0017](../../../docs/adr/0017-outbox-delivery.md)). For each configured destination it records a delivery for every subscribed event it has not yet seen, oldest first, so a consumer added later receives the history. Replicas claim due deliveries with `FOR UPDATE SKIP LOCKED` under a lease and `POST` each envelope to `<BaseUrl>/internal/v1/events` with a service token from Identity ([ADR 0015](../../../docs/adr/0015-service-client-credentials.md)). A `2xx` answer completes the delivery. Other answers retry with exponential backoff from 1 second to 10 minutes with jitter; a `4xx` other than `401`, `408`, and `429` dead-letters at once, anything else after `MaxAttempts`. Metrics: `powerhub.outbox.delivered`, `.failed`, `.dead_lettered`, `.pending`, `.dead_letters`, and `.oldest_pending_age`, each tagged by destination.
 
-No destination is configured until Telemetry Service exists, so the relay is idle and events wait in the log.
+Compose configures Telemetry Service as the only destination. Where no destination is configured, as on staging today, the relay is idle and events wait in the log.
 
 To retry a dead-lettered delivery after fixing its cause:
 

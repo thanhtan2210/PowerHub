@@ -62,13 +62,23 @@ public sealed class TelemetryApp : WebApplicationFactory<Program>, IAsyncLifetim
         return client;
     }
 
-    public string Token(string subject, string audience) =>
+    /// <summary>A client holding a service token, as the Device Service relay does (ADR 0015).</summary>
+    public HttpClient ServiceClient(string clientId = "device-service", string audience = "telemetry-service")
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(clientId, audience, clientId));
+        return client;
+    }
+
+    public string Token(string subject, string audience, string? clientId = null) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer,
             Audience = audience,
             Expires = DateTime.UtcNow.AddMinutes(5),
-            Claims = new Dictionary<string, object> { ["sub"] = subject },
+            Claims = clientId is null
+                ? new Dictionary<string, object> { ["sub"] = subject }
+                : new Dictionary<string, object> { ["sub"] = subject, ["client_id"] = clientId },
             SigningCredentials = new SigningCredentials(new ECDsaSecurityKey(_identityKey) { KeyId = "test-key" }, SecurityAlgorithms.EcdsaSha256),
         });
 
@@ -82,8 +92,7 @@ public sealed class TelemetryApp : WebApplicationFactory<Program>, IAsyncLifetim
         // Stands in for the JWKS download: the service receives the public key only.
         var published = new OpenIdConnectConfiguration();
         published.SigningKeys.Add(new ECDsaSecurityKey(ECDsa.Create(_identityKey.ExportParameters(includePrivateParameters: false))) { KeyId = "test-key" });
-        builder.ConfigureServices(services => services.PostConfigure<JwtBearerOptions>(
-            JwtBearerDefaults.AuthenticationScheme,
+        builder.ConfigureServices(services => services.PostConfigureAll<JwtBearerOptions>(
             options => options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(published)));
     }
 }

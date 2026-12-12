@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using PowerHub.ServiceDefaults;
 using PowerHub.Telemetry.Data;
+using PowerHub.Telemetry.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +12,7 @@ var generatingOpenApi = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocum
 
 builder.AddPowerHubServiceDefaults("telemetry-service", tracing => tracing.AddNpgsql(), metrics => metrics.AddMeter("Npgsql"));
 builder.AddPowerHubJwtBearer(validateOnStart: !generatingOpenApi);
+builder.AddPowerHubServiceBearer(audience: "telemetry-service", callerClientId: DeviceEvent.Producer);
 
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -46,6 +48,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapPowerHubHealthEndpoints();
+app.MapEventEndpoints();
 
 if (app.Environment.IsDevelopment())
 {
