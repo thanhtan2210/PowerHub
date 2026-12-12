@@ -17,7 +17,7 @@ RUN dotnet publish src/services/identity/PowerHub.Identity -c Release --no-resto
     -p:OpenApiGenerateDocuments=false -p:UseAppHost=false
 
 # Chiseled image: no shell or package manager, runs as a non-root user by default.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.13-noble-chiseled
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled
 WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_HTTP_PORTS=8080
