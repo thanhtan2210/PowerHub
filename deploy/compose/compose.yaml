@@ -172,6 +172,7 @@ services:
     depends_on:
       - identity
       - device
+      - telemetry
       - frontend
 
 volumes:

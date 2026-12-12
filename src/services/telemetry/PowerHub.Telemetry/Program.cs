@@ -57,6 +57,7 @@ app.UseAuthorization();
 
 app.MapPowerHubHealthEndpoints();
 app.MapEventEndpoints();
+app.MapQueryEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

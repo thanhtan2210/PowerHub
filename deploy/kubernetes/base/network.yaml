@@ -18,6 +18,9 @@ spec:
           - path: /api/v1/devices
             pathType: Prefix
             backend: { service: { name: device, port: { name: http } } }
+          - path: /api/v1/telemetry
+            pathType: Prefix
+            backend: { service: { name: telemetry, port: { name: http } } }
           - path: /.well-known/jwks.json
             pathType: Exact
             backend: { service: { name: identity, port: { name: http } } }
