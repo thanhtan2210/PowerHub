@@ -21,6 +21,10 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ChangeRecorder>();
 builder.Services.AddSingleton<MqttAuthMetrics>();
+builder.Services.AddOptions<MqttServiceClientOptions>()
+    .BindConfiguration(MqttServiceClientOptions.Section)
+    .Validate(MqttServiceClientOptions.IsValid, "Each MQTT service client needs subscriptions and hex SHA-256 secret digests.")
+    .ValidateOnStart();
 
 // Integration events reach their consumers through the Outbox relay (ADR 0017), which
 // authenticates to them with service tokens from Identity (ADR 0015).

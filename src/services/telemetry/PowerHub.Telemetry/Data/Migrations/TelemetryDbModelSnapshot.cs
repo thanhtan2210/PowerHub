@@ -80,6 +80,43 @@ namespace PowerHub.Telemetry.Data.Migrations
                     b.ToTable("inbox_messages", (string)null);
                 });
 
+            modelBuilder.Entity("PowerHub.Telemetry.Data.Reading", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset>("IngestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ingested_at");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observed_at");
+
+                    b.Property<string>("Provenance")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("provenance");
+
+                    b.HasKey("DeviceId", "MessageId")
+                        .HasName("pk_readings");
+
+                    b.HasIndex("DeviceId", "ObservedAt")
+                        .HasDatabaseName("ix_readings_device_id_observed_at");
+
+                    b.ToTable("readings", (string)null);
+                });
+
             modelBuilder.Entity("PowerHub.Telemetry.Data.DeviceAccess", b =>
                 {
                     b.HasOne("PowerHub.Telemetry.Data.DeviceReference", null)

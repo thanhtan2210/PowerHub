@@ -10,6 +10,8 @@ public sealed class TelemetryDb(DbContextOptions<TelemetryDb> options) : DbConte
 
     public DbSet<DeviceAccess> Access => Set<DeviceAccess>();
 
+    public DbSet<Reading> Readings => Set<Reading>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<InboxMessage>(inbox =>
@@ -31,6 +33,15 @@ public sealed class TelemetryDb(DbContextOptions<TelemetryDb> options) : DbConte
             access.ToTable("device_access");
             access.HasKey(a => new { a.DeviceId, a.UserId });
             access.HasOne<DeviceReference>().WithMany().HasForeignKey(a => a.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Reading>(reading =>
+        {
+            reading.ToTable("readings");
+            reading.HasKey(r => new { r.DeviceId, r.MessageId });
+            reading.HasIndex(r => new { r.DeviceId, r.ObservedAt });
+            reading.Property(r => r.Data).HasColumnType("jsonb");
+            reading.Property(r => r.Provenance).HasColumnType("jsonb");
         });
     }
 }

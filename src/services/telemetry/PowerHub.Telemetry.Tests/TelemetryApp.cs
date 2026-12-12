@@ -54,6 +54,16 @@ public sealed class TelemetryApp : WebApplicationFactory<Program>, IAsyncLifetim
         return await action(scope.ServiceProvider.GetRequiredService<TelemetryDb>());
     }
 
+    /// <summary>Puts a device in the projection, as if its events had arrived.</summary>
+    public Task<Guid> AddDeviceAsync(Guid? owner = null, bool removed = false) => WithDbAsync(async db =>
+    {
+        var device = Guid.NewGuid();
+        db.Devices.Add(new DeviceReference { Id = device, RemovedAt = removed ? DateTimeOffset.UtcNow : null });
+        db.Access.Add(new DeviceAccess { DeviceId = device, UserId = owner ?? Guid.NewGuid(), Permission = DevicePermission.Manage });
+        await db.SaveChangesAsync();
+        return device;
+    });
+
     /// <summary>A client authenticated with a token Identity would sign.</summary>
     public HttpClient ClientWith(string subject, string audience)
     {

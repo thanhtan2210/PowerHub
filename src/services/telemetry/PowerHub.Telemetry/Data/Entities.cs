@@ -39,3 +39,27 @@ public sealed class DeviceAccess
 
     public DevicePermission Permission { get; set; }
 }
+
+/// <summary>
+/// One accepted telemetry message. The key is the message identity, so a repeated message
+/// cannot become a second reading (FR-TEL-003). There is no foreign key to the device
+/// projection, which can be cleared and rebuilt without touching measurements.
+/// </summary>
+public sealed class Reading
+{
+    public Guid DeviceId { get; set; }
+
+    public Guid MessageId { get; set; }
+
+    /// <summary>When the device says it measured; never trusted as the time of arrival.</summary>
+    public DateTimeOffset ObservedAt { get; set; }
+
+    /// <summary>When this service accepted the message.</summary>
+    public DateTimeOffset IngestedAt { get; set; }
+
+    /// <summary>Measurements by name, with the unit as suffix: <c>{"powerW": 742.5}</c>.</summary>
+    public string Data { get; set; } = "";
+
+    /// <summary>Where the values come from, for example a dataset replay.</summary>
+    public string Provenance { get; set; } = "";
+}

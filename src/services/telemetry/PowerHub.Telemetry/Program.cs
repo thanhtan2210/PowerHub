@@ -10,11 +10,19 @@ var builder = WebApplication.CreateBuilder(args);
 // The build-time OpenAPI generator starts the host without real configuration.
 var generatingOpenApi = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
 
-builder.AddPowerHubServiceDefaults("telemetry-service", tracing => tracing.AddNpgsql(), metrics => metrics.AddMeter("Npgsql"));
+builder.AddPowerHubServiceDefaults("telemetry-service", tracing => tracing.AddNpgsql(), metrics => metrics.AddMeter("Npgsql").AddMeter(TelemetryMetrics.MeterName));
 builder.AddPowerHubJwtBearer(validateOnStart: !generatingOpenApi);
 builder.AddPowerHubServiceBearer(audience: "telemetry-service", callerClientId: DeviceEvent.Producer);
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TelemetryMetrics>();
+builder.Services.AddSingleton<TelemetryIngestor>();
+builder.Services.AddOptions<MqttOptions>()
+    .BindConfiguration(MqttOptions.Section)
+    .ValidateDataAnnotations()
+    .Validate(MqttOptions.IsComplete, "Mqtt needs ClientId, Username, and Password when Host is set.")
+    .ValidateOnStart();
+builder.Services.AddHostedService<MqttConsumer>();
 
 builder.Services.AddDbContext<TelemetryDb>(options => options
     .UseNpgsql(builder.Configuration.GetConnectionString("TelemetryDb"))
