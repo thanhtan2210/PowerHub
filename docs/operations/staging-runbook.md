@@ -48,11 +48,11 @@ git check-ignore .secrets/staging/secrets.env    # must print the path
 | `neon-admin.env` | The Neon project owner, on the **direct** host |
 | `grafana.env` | OTLP endpoint, instance ID, access token |
 | `secrets.env` | `SMTP_PASSWORD` (the Brevo SMTP key) and `ADMIN_PASSWORD` |
-| `roles.env` | Generated: four database role passwords |
+| `roles.env` | Generated: six database role passwords |
 | `current.pem` | Generated: the token signing key |
 
 ```sh
-for name in IDENTITY_MIGRATOR IDENTITY_SVC DEVICE_MIGRATOR DEVICE_SVC; do
+for name in IDENTITY_MIGRATOR IDENTITY_SVC DEVICE_MIGRATOR DEVICE_SVC TELEMETRY_MIGRATOR TELEMETRY_SVC; do
   echo "${name}_PASSWORD=$(openssl rand -hex 24)"
 done > .secrets/staging/roles.env
 openssl ecparam -name prime256v1 -genkey -noout -out .secrets/staging/current.pem
@@ -67,7 +67,7 @@ MSYS_NO_PATHCONV=1 docker run --rm \
   postgres:17.11-alpine sh /bootstrap.sh
 ```
 
-The script is not idempotent. If it stops halfway, drop what it created in the Neon console before running it again.
+The script is not idempotent. If it stops halfway, drop what it created in the Neon console before running it again. To add Telemetry to a server that already has the other databases, append the two new passwords to `roles.env` and end the command with `sh /bootstrap.sh telemetry`.
 
 ## 2. Bring staging up
 
@@ -97,6 +97,9 @@ kubectl -n powerhub-staging create secret generic identity-secrets \
 kubectl -n powerhub-staging create secret generic device-secrets \
   --from-literal=runtime-connection-string="$(conn $NEON_POOLED device_db device_svc "$DEVICE_SVC_PASSWORD")" \
   --from-literal=migrator-connection-string="$(conn $NEON_DIRECT device_db device_migrator "$DEVICE_MIGRATOR_PASSWORD")"
+kubectl -n powerhub-staging create secret generic telemetry-secrets \
+  --from-literal=runtime-connection-string="$(conn $NEON_POOLED telemetry_db telemetry_svc "$TELEMETRY_SVC_PASSWORD")" \
+  --from-literal=migrator-connection-string="$(conn $NEON_DIRECT telemetry_db telemetry_migrator "$TELEMETRY_MIGRATOR_PASSWORD")"
 kubectl -n powerhub-staging create secret generic identity-signing-key \
   --from-file=current.pem=".secrets/staging/current.pem"
 ```
@@ -104,10 +107,10 @@ kubectl -n powerhub-staging create secret generic identity-signing-key \
 ### Deploy
 
 ```sh
-kubectl delete job identity-migrate device-migrate -n powerhub-staging --ignore-not-found
+kubectl delete job identity-migrate device-migrate telemetry-migrate -n powerhub-staging --ignore-not-found
 kubectl apply -k deploy/kubernetes/overlays/staging
-kubectl -n powerhub-staging wait --for=condition=complete job/identity-migrate job/device-migrate --timeout=180s
-kubectl -n powerhub-staging rollout status deploy/identity deploy/device deploy/frontend --timeout=180s
+kubectl -n powerhub-staging wait --for=condition=complete job/identity-migrate job/device-migrate job/telemetry-migrate --timeout=180s
+kubectl -n powerhub-staging rollout status deploy/identity deploy/device deploy/telemetry deploy/frontend --timeout=180s
 
 kubectl apply -k deploy/kubernetes/platform/staging
 kubectl -n observability create secret generic grafana-cloud --from-env-file=".secrets/staging/grafana.env"

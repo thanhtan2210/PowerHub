@@ -84,6 +84,7 @@ All V2 documentation is written in English.
 | --- | --- |
 | `src/services/identity/` | [Identity Service](src/services/identity/README.md) and its tests |
 | `src/services/device/` | [Device Service](src/services/device/README.md) and its tests |
+| `src/services/telemetry/` | [Telemetry Service](src/services/telemetry/README.md) and its tests |
 | `src/building-blocks/` | Shared technical defaults: logging, OpenTelemetry, Problem Details, health, token verification |
 | `src/frontend/` | React application: registration, sign-in, recovery, account, devices, user administration |
 | `contracts/openapi/` | OpenAPI documents generated from the services |

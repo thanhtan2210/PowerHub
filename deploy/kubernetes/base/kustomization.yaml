@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - identity.yaml
   - device.yaml
+  - telemetry.yaml
   - frontend.yaml
   - network.yaml
 labels:

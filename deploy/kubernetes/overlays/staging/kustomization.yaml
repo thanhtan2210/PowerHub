@@ -17,6 +17,10 @@ images:
   - name: powerhub/device
     newName: ghcr.io/thanhtan2210/powerhub-device
     digest: sha256:7e315d1097f3f0400f323ae67a66bb041b6722d9a74bd6241113a3807f7ae280
+  # No digest yet: the Images workflow publishes this image once the service reaches main.
+  - name: powerhub/telemetry
+    newName: ghcr.io/thanhtan2210/powerhub-telemetry
+    newTag: unset
   - name: powerhub/frontend
     newName: ghcr.io/thanhtan2210/powerhub-frontend
     digest: sha256:aa3f4b4fd80b3ac6176967a27741d15ad8b817be0a73dfc88df13837df83f39f
@@ -41,6 +45,13 @@ configMapGenerator:
       - Auth__Issuer=https://thanhtan.taila0fc26.ts.net
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy.observability.svc:4317
       - OTEL_SERVICE_NAME=device
+  - name: telemetry-config
+    behavior: merge
+    literals:
+      - ASPNETCORE_ENVIRONMENT=Staging
+      - Auth__Issuer=https://thanhtan.taila0fc26.ts.net
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy.observability.svc:4317
+      - OTEL_SERVICE_NAME=telemetry
 
 patches:
   # TLS terminates at the Funnel, outside the cluster, so the Ingress has no tls block.
@@ -58,6 +69,11 @@ patches:
         path: /spec/replicas
         value: 1
   - target: { kind: Deployment, name: device }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target: { kind: Deployment, name: telemetry }
     patch: |-
       - op: replace
         path: /spec/replicas

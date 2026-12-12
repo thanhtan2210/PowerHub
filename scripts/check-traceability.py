@@ -11,6 +11,7 @@
 Reference forms (separated by "; "):
   identity:Class.Method   test in src/services/identity/PowerHub.Identity.Tests/Class.cs
   device:Class.Method     test in src/services/device/PowerHub.Device.Tests/Class.cs
+  telemetry:Class.Method  test in src/services/telemetry/PowerHub.Telemetry.Tests/Class.cs
   contract:Class.Method   test in tests/contract/PowerHub.Contracts.Tests/Class.cs
   web:file#title          test title in a frontend test file under src/frontend/src
   smoke:text              check in tests/integration/staging-smoke.sh
@@ -31,6 +32,7 @@ RESULTS = {"Pending", "Passed", "Failed", "Excepted", "Not applicable"}
 TEST_DIRS = {
     "identity": ROOT / "src/services/identity/PowerHub.Identity.Tests",
     "device": ROOT / "src/services/device/PowerHub.Device.Tests",
+    "telemetry": ROOT / "src/services/telemetry/PowerHub.Telemetry.Tests",
     "contract": ROOT / "tests/contract/PowerHub.Contracts.Tests",
 }
 

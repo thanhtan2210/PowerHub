@@ -60,7 +60,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: In
-        values: [identity, device, frontend]
+        values: [identity, device, telemetry, frontend]
   policyTypes: [Ingress]
   ingress:
     - from:
@@ -83,10 +83,53 @@ spec:
   ingress:
     - from:
         - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [device, telemetry]
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# The Outbox relay delivers integration events to Telemetry Service (ADR 0017).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: telemetry-from-device
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: telemetry
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
             matchLabels:
               app.kubernetes.io/name: device
       ports:
         - { protocol: TCP, port: 8080 }
+---
+# Telemetry reaches Identity for keys, PostgreSQL, and the OTLP collector.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: telemetry-egress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [telemetry, telemetry-migrate]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: identity
+      ports:
+        - { protocol: TCP, port: 8080 }
+    - ports:
+        - { protocol: TCP, port: 5432 }
+        - { protocol: TCP, port: 4317 }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -102,8 +145,10 @@ spec:
   egress:
     - to:
         - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: identity
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [identity, telemetry]
       ports:
         - { protocol: TCP, port: 8080 }
     - ports:

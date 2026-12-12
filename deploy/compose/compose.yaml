@@ -16,13 +16,15 @@ services:
       IDENTITY_SVC_PASSWORD: ${IDENTITY_SVC_PASSWORD}
       DEVICE_MIGRATOR_PASSWORD: ${DEVICE_MIGRATOR_PASSWORD}
       DEVICE_SVC_PASSWORD: ${DEVICE_SVC_PASSWORD}
+      TELEMETRY_MIGRATOR_PASSWORD: ${TELEMETRY_MIGRATOR_PASSWORD}
+      TELEMETRY_SVC_PASSWORD: ${TELEMETRY_SVC_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ../postgres/bootstrap.sh:/docker-entrypoint-initdb.d/bootstrap.sh:ro
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d device_db"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d telemetry_db"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -93,6 +95,36 @@ services:
       - "127.0.0.1:5081:8080"
     depends_on:
       device-migrate:
+        condition: service_completed_successfully
+      identity:
+        condition: service_started
+
+  telemetry-migrate:
+    build: &telemetry-build
+      context: ../..
+      dockerfile: src/services/telemetry/Dockerfile
+    command: ["migrate"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__TelemetryDb: Host=postgres;Database=telemetry_db;Username=telemetry_migrator;Password=${TELEMETRY_MIGRATOR_PASSWORD}
+      Auth__JwksUrl: http://identity:8080/.well-known/jwks.json
+      Auth__Issuer: http://localhost:${GATEWAY_PORT:-8080}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  telemetry:
+    build: *telemetry-build
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      ConnectionStrings__TelemetryDb: Host=postgres;Database=telemetry_db;Username=telemetry_svc;Password=${TELEMETRY_SVC_PASSWORD}
+      Auth__JwksUrl: http://identity:8080/.well-known/jwks.json
+      Auth__Issuer: http://localhost:${GATEWAY_PORT:-8080}
+    ports:
+      - "127.0.0.1:5082:8080"
+    depends_on:
+      telemetry-migrate:
         condition: service_completed_successfully
       identity:
         condition: service_started
