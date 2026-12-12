@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const json = (status: number, body?: unknown, headers: Record<string, string> = {}) =>
@@ -28,7 +29,9 @@ async function renderPage() {
   const { DevicesPage } = await import('./DevicesPage');
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <DevicesPage />
+      <MemoryRouter>
+        <DevicesPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -36,7 +39,12 @@ async function renderPage() {
 beforeEach(() => {
   vi.resetModules();
   fetchMock.mockReset();
-  vi.stubGlobal('fetch', fetchMock);
+  // Every card also asks for its latest reading; answering that here keeps the device calls in order.
+  vi.stubGlobal('fetch', (request: Request) =>
+    request.url.includes('/telemetry/')
+      ? Promise.resolve(json(200, { observedAt: null, ingestedAt: null, isStale: true, measurements: [] }))
+      : fetchMock(request),
+  );
   vi.stubGlobal('confirm', () => true);
 });
 
