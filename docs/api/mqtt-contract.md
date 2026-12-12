@@ -88,6 +88,20 @@ Allowed provenance origins are `real_replay`, `live_external`, and `synthetic`. 
 - Unknown schema major versions are rejected.
 - Late telemetry may be stored according to the data policy but must not silently overwrite a newer reported state.
 
+Telemetry Service enforces these limits today:
+
+| Rule | Limit |
+| --- | --- |
+| Payload size | 16 KB |
+| `observedAt` | At most 5 minutes ahead of the server. No lower limit: late readings are stored |
+| `powerW` | 0 to 100,000 W |
+| `energyWh` | 0 to 1,000,000,000 Wh |
+| `voltageV` | 0 to 1,000 V |
+| `temperatureC` | -60 to 100 °C |
+| `humidityPct` | 0 to 100 % |
+
+A message with any other measurement key is refused as a whole. Publish rate is not limited yet.
+
 ## Security
 
 - Staging and production use TLS.

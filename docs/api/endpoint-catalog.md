@@ -63,6 +63,8 @@ Implemented so far: device registration, listing, read, rename, removal, and cre
 | `GET`, `POST` | `/api/v1/thresholds` | List or create threshold rules |
 | `GET`, `PATCH`, `DELETE` | `/api/v1/thresholds/{thresholdId}` | Read or modify a threshold rule |
 
+Implemented so far: `readings` (aggregated series only) and `latest`, generated to [`contracts/openapi/telemetry.json`](../../contracts/openapi/telemetry.json). Summaries and thresholds are not built.
+
 ## Notification Service
 
 | Method | Path | Intent |

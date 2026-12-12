@@ -6,15 +6,15 @@ This plan sequences PowerHub V2 so each phase produces a deployable, observable,
 
 ## Status
 
-Last reviewed 2026-10-19, at `8a299be`. The [backlog](backlog.md) lists the open items in order, and the [traceability register](../requirements/traceability-register.csv) records evidence per requirement.
+Last reviewed 2026-12-12, on branch `feat/v2-outbox-relay`. The [backlog](backlog.md) lists the open items in order, and the [traceability register](../requirements/traceability-register.csv) records evidence per requirement.
 
 | Phase | State |
 | --- | --- |
 | 0. Baseline and decisions | Baseline approved; ADRs 0001 to 0014 accepted; [delivery conventions](delivery-conventions.md) and the register exist. The legacy inventory and the capacity, retention, and production provider decisions are open. |
 | 1. Engineering and platform foundation | Built and deployed to interim workstation staging ([ADR 0014](../adr/0014-workstation-staging.md)). Telemetry backend and rollback evidence are open; see [staging evidence](../operations/staging-evidence.md). |
 | 2. Identity vertical slice | Built and deployed. A browser sign-in and the staging isolation checks are not yet recorded. |
-| 3. Device inventory and MQTT ingestion | Device inventory and the MQTT boundary are built. The Outbox relay, Telemetry Service, and simulator are not. |
-| 4 to 6 | Not started. |
+| 3. Device inventory and MQTT ingestion | Built, and its exit criterion holds on the Compose stack: a UCI replay enters through MQTT and only its owner sees it. Not deployed to staging, where the broker does not exist yet. Reported state, retention, and simulator checkpoints are open. |
+| 4 to 6 | Not started. This project stops at Telemetry; Notification is not planned here. |
 
 ## Phase 0: Baseline and decisions
 

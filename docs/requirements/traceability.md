@@ -47,13 +47,15 @@ The `traceability` CI job runs `scripts/check-traceability.py`. It fails when a 
 | --- | --- |
 | `identity:Class.Method` | Test method in `src/services/identity/PowerHub.Identity.Tests` |
 | `device:Class.Method` | Test method in `src/services/device/PowerHub.Device.Tests` |
+| `telemetry:Class.Method` | Test method in `src/services/telemetry/PowerHub.Telemetry.Tests` |
+| `simulator:Class.Method` | Test method in `tools/device-simulator/PowerHub.DeviceSimulator.Tests` |
 | `contract:Class.Method` | Test method in `tests/contract/PowerHub.Contracts.Tests` |
 | `web:file#title` | Test title in a frontend test file |
 | `smoke:text` | Check in `tests/integration/staging-smoke.sh` |
 | `ci:text` | Step in a workflow under `.github/workflows` |
 | `file:path` | File or directory used as inspection evidence |
 
-Environments are `CI` (GitHub Actions on the named revision), `staging` (the workstation environment of ADR 0014), and `inspection` (review of the named files). A requirement that holds for the services built so far but must be re-verified for each new service stays `Pending` and says so in `Notes`.
+Environments are `CI` (GitHub Actions on the named revision), `staging` (the workstation environment of ADR 0014), `local` (a developer run on the named revision, not yet confirmed by CI), and `inspection` (review of the named files). A requirement that holds for the services built so far but must be re-verified for each new service stays `Pending` and says so in `Notes`.
 
 Update the register in the same change as the code, test, or deployment that changes its evidence.
 

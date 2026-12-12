@@ -6,12 +6,12 @@ Owns the device inventory and decides what a user may do with each device. Ident
 
 | Implemented | Planned in later slices |
 | --- | --- |
-| Register, list, read, rename, remove devices | Service identities at the broker (3d) |
-| Ownership and the `view` / `control` / `manage` permission model | Sharing a device with another user |
-| One-time device credentials with rotation | Locations, desired state, commands, schedules (Phase 4) |
+| Register, list, read, rename, remove devices | Sharing a device with another user |
+| Ownership and the `view` / `control` / `manage` permission model | Locations, desired state, commands, schedules (Phase 4) |
+| One-time device credentials with rotation | |
 | Audit trail and Outbox records for every change | |
 | Outbox relay: delivery per destination with leases, retry, and dead letters | |
-| MQTT connection and topic authorization for the broker | |
+| MQTT connection and topic authorization for the broker, for devices and for Telemetry Service | |
 
 ## API
 
@@ -38,6 +38,8 @@ The broker stores no credentials. It calls these endpoints for every connection 
 | `POST` | `/internal/v1/mqtt/acl` | `200` when `MqttTopicPolicy` allows the topic for that device and the device still exists, else `403` |
 | `POST` | `/internal/v1/mqtt/superuser` | Always `403` |
 
+A username of the form `svc:<name>` is a service, not a device ([ADR 0016](../../../docs/adr/0016-service-broker-identity.md)). `svc:telemetry` may only subscribe to and receive device telemetry.
+
 They take no user token and **must not be reachable from outside**: the gateway and ingress do not route `/internal`, and network policy admits only the broker. Rejections are counted in the `powerhub.mqtt.auth.rejected` metric by reason.
 
 ## Database
@@ -59,7 +61,7 @@ User ids are opaque values from Identity; there is no cross-service foreign key.
 
 Written to the Outbox in the same transaction as the change, using the [integration envelope](../../../docs/api/integration-events.md): `device.registered.v1`, `device.metadata-changed.v1`, `device.removed.v1`.
 
-The Outbox relay delivers them ([ADR 0017](../../../docs/adr/0017-outbox-delivery.md)). For each configured destination it records a delivery for every subscribed event it has not yet seen, oldest first, so a consumer added later receives the history. Replicas claim due deliveries with `FOR UPDATE SKIP LOCKED` under a lease and `POST` each envelope to `<BaseUrl>/internal/v1/events` with a service token from Identity ([ADR 0015](../../../docs/adr/0015-service-client-credentials.md)). A `2xx` answer completes the delivery. Other answers retry with exponential backoff from 1 second to 10 minutes with jitter; a `4xx` other than `401`, `408`, and `429` dead-letters at once, anything else after `MaxAttempts`. Metrics: `powerhub.outbox.delivered`, `.failed`, `.dead_lettered`, `.pending`, `.dead_letters`, and `.oldest_pending_age`, each tagged by destination.
+The Outbox relay delivers them ([ADR 0017](../../../docs/adr/0017-outbox-delivery.md)). For each configured destination it records a delivery for every subscribed event it has not yet seen, oldest first, so a consumer added later receives the history. Replicas claim due deliveries with `FOR UPDATE SKIP LOCKED` under a lease and `POST` each envelope to `<BaseUrl>/internal/v1/events` with a service token from Identity ([ADR 0015](../../../docs/adr/0015-service-client-credentials.md)). A `2xx` answer completes the delivery. Other answers retry with exponential backoff from 1 second to 10 minutes with jitter; a `4xx` other than `401`, `408`, and `429` dead-letters at once, anything else after `MaxAttempts`. Metrics: `powerhub.outbox.delivered`, `.failed`, `.dead_lettered`, `.pending`, `.dead_letters`, and `.oldest_pending_age`, each tagged by destination. The age is computed when the metric is read, so it also grows when the relay itself stops; [alert rules](../../../deploy/observability/alerts.yaml) watch it.
 
 Compose configures Telemetry Service as the only destination. Where no destination is configured, as on staging today, the relay is idle and events wait in the log.
 
@@ -84,6 +86,8 @@ WHERE destination = '<name>' AND dead_lettered_at IS NOT NULL;
 | `Outbox:PollSeconds`, `BatchSize`, `LeaseSeconds`, `MaxAttempts`, `TimeoutSeconds` | Relay tuning: 2, 50, 60, 20, 10 by default |
 | `ServiceAuth:TokenUrl` | Identity's `/internal/v1/oauth/token`. Required when a destination is configured |
 | `ServiceAuth:ClientId`, `ServiceAuth:ClientSecret` | This service's client registration at Identity |
+| `Mqtt:ServiceClients:<name>:SecretHashes:<n>` | SHA-256 digests of the broker password of `svc:<name>`; two during a rotation |
+| `Mqtt:ServiceClients:<name>:Subscriptions:<n>` | Topic filters it may subscribe to |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Enables trace and metric export |
 
 ## Run and test

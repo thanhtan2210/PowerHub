@@ -39,6 +39,22 @@ A dataset is not added to automated workflows until the following are recorded:
 
 If licensing is ambiguous, store only retrieval instructions and checksums in the repository, not the dataset artifact.
 
+## Admission records
+
+### UCI Appliances Energy Prediction
+
+| Item | Record |
+| --- | --- |
+| Source | <https://archive.ics.uci.edu/dataset/374/appliances+energy+prediction>, retrieved 2026-12-12 |
+| License | CC BY 4.0 as declared on that page. Attribution: Luis Candanedo, [doi:10.24432/C5VC8G](https://doi.org/10.24432/C5VC8G). Derived fixtures may be redistributed with attribution and a note of changes |
+| Version | SHA-256 of `energydata_complete.csv`: `2820bf712ad0275cb18b85a05250926100d8e65ebb9f4d2d016ca91ea152a25d` |
+| Coverage | One house in Belgium, January to May 2016, every 10 minutes |
+| Fixture | 2016-01-12 and 2016-01-13: 288 rows without gaps |
+| Transformation | [`build_fixture.py`](../../tools/device-simulator/fixtures/build_fixture.py) selects rows and columns; the [simulator](../../tools/device-simulator/README.md) converts units |
+| Privacy | The house is not identified; the fixture holds energy, kitchen temperature, and kitchen humidity only |
+| Use | Simulator tests, local runs, and CI |
+| Owner | @thanhtan2210, reviewed 2026-12-12 |
+
 ## Repository policy
 
 - Large raw datasets are not committed to Git.

@@ -2,7 +2,7 @@
 
 Prioritised work for PowerHub V2, ordered by the [implementation plan](implementation-plan.md): finish what the current phase needs before starting the next. Each item names the requirements it serves; the [traceability register](../requirements/traceability-register.csv) holds their current status. Remove an item when its pull request merges and the register shows the evidence.
 
-Last reviewed: 2026-10-19, at `8a299be`.
+Last reviewed: 2026-12-12, on branch `feat/v2-outbox-relay`. Section 2 marks what that branch completes.
 
 ## 1. Close Phases 1 and 2 on staging
 
@@ -18,18 +18,18 @@ These need the staging environment running. Record each result in [staging evide
 
 ## 2. Finish Phase 3: telemetry crosses the device boundary
 
-| # | Item | Requirements |
-| --- | --- | --- |
-| 2.1 | Outbox relay in Device Service: claim with a lease, deliver with bounded exponential retry, dead-letter state, backlog metrics | INT-002, INT-004, INT-005, INT-006, INT-008, DATA-CON-002 |
-| 2.2 | Telemetry Service skeleton: service defaults, `telemetry_db` and roles, migrations Job, Dockerfile, Compose, Kubernetes base, CI | ARC-001, ARC-013, DATA-OWN-002, DATA-OWN-006 |
-| 2.3 | Inbox in Telemetry for Device events, with a device access projection that can be rebuilt | INT-003, INT-011, DATA-OWN-004, DATA-OWN-005, FR-TEL-009, FR-TEL-010 |
-| 2.4 | MQTT ingestion: subscribe, validate against the versioned schemas, size-limit, deduplicate by message and device, store raw readings and reported state | FR-TEL-001 to FR-TEL-007, MQTT-005 to MQTT-007, NFR-DATA-003, NFR-DATA-004, NFR-DATA-006, DATA-CON-003, SVC-004 |
-| 2.5 | Virtual Device Simulator with the small UCI fixture: scenarios, run identifier, reconciliation summary, fault injection | TDS-001 to TDS-008, TDS-016, TDS-027, TDS-031, TDS-032 |
-| 2.6 | Telemetry query API limited to devices the caller may view, and the latest state in the devices page | FR-TEL-008, FE-TEL-001, FE-TEL-002, FE-DEV-005 |
-| 2.7 | Mosquitto with TLS in Kubernetes and the decision on how devices reach it from outside the workstation | NFR-SEC-016, ADR 0013 and ADR 0014 review triggers |
-| 2.8 | Restart, duplicate, invalid, late, and out-of-order scenarios through the simulator | QA-002, QA-010, TDS-021, TDS-022 |
+| # | Item | Requirements | State |
+| --- | --- | --- | --- |
+| 2.1 | Outbox relay in Device Service: claim with a lease, deliver with bounded exponential retry, dead-letter state, backlog metrics | INT-002, INT-004, INT-005, INT-006, INT-008, DATA-CON-002 | Built, not merged |
+| 2.2 | Telemetry Service skeleton: service defaults, `telemetry_db` and roles, migrations Job, Dockerfile, Compose, Kubernetes base, CI | ARC-001, ARC-013, DATA-OWN-002, DATA-OWN-006 | Built, not merged |
+| 2.3 | Inbox in Telemetry for Device events, with a device access projection that can be rebuilt | INT-003, INT-011, DATA-OWN-004, DATA-OWN-005, FR-TEL-009, FR-TEL-010 | Built; the documented rebuild has not been exercised |
+| 2.4 | MQTT ingestion: subscribe, validate against the versioned schemas, size-limit, deduplicate by message and device, store raw readings and reported state | FR-TEL-001 to FR-TEL-007, MQTT-005 to MQTT-007, NFR-DATA-003, NFR-DATA-004, NFR-DATA-006, DATA-CON-003, SVC-004 | Built except reported state (FR-TEL-007), retention, and partitioning (NFR-DATA-003) |
+| 2.5 | Virtual Device Simulator with the small UCI fixture: scenarios, run identifier, reconciliation summary, fault injection | TDS-001 to TDS-008, TDS-016, TDS-027, TDS-031, TDS-032 | Built except checkpoints (TDS-004), bursts, and scenario files |
+| 2.6 | Telemetry query API limited to devices the caller may view, and the latest state in the devices page | FR-TEL-008, FE-TEL-001, FE-TEL-002, FE-DEV-005 | Built for measurements; reported and online state are not shown |
+| 2.7 | Mosquitto with TLS in Kubernetes and the decision on how devices reach it from outside the workstation | NFR-SEC-016, ADR 0013 and ADR 0014 review triggers | Open. Until then staging receives no telemetry |
+| 2.8 | Restart, duplicate, invalid, late, and out-of-order scenarios through the simulator | QA-002, QA-010, TDS-021, TDS-022 | `tests/integration/telemetry-flow.sh` covers these for Compose; database interruption is open |
 
-Phase 3 exits when a replay enters through MQTT and appears only in the authorised user's API and user interface.
+Phase 3 exits when a replay enters through MQTT and appears only in the authorised user's API and user interface. That holds on the Compose stack.
 
 ## 3. Gaps in the delivered slices
 
