@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -77,6 +78,56 @@ public sealed class OutboxRelayTests(DeviceApp app)
 
         Assert.Equal([eventId, eventId], harness.Network.EventsAt(destination));
         Assert.NotNull(Assert.Single(await DeliveriesAsync(destination)).DeliveredAt);
+    }
+
+    [Fact]
+    public async Task The_backlog_age_keeps_growing_while_nothing_is_delivered_or_the_relay_stops()
+    {
+        var eventType = NewEventType();
+        await AddEventsAsync(eventType, 1);
+        var destination = NewDestination();
+        using var harness = new Harness(app, options => Subscribe(options, destination, eventType));
+        harness.Network.Respond = _ => HttpStatusCode.ServiceUnavailable;
+
+        await harness.Relay.RunOnceAsync(Ct);
+        var before = OldestPendingAge(destination);
+        harness.Time.Now += TimeSpan.FromMinutes(10); // No pass runs in between.
+        Assert.Equal(600, OldestPendingAge(destination) - before, tolerance: 0.001);
+
+        harness.Network.Respond = _ => HttpStatusCode.Accepted;
+        await harness.Relay.RunOnceAsync(Ct);
+        Assert.Equal(0, OldestPendingAge(destination), tolerance: 0.001);
+
+        harness.Time.Now += TimeSpan.FromMinutes(10);
+        Assert.Equal(600, OldestPendingAge(destination), tolerance: 0.001);
+    }
+
+    private static double OldestPendingAge(string destination)
+    {
+        var age = double.NaN;
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, self) =>
+            {
+                if (instrument.Name == "powerhub.outbox.oldest_pending_age")
+                {
+                    self.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<double>((_, value, tags, _) =>
+        {
+            foreach (var tag in tags)
+            {
+                if (tag.Key == "destination" && Equals(tag.Value, destination))
+                {
+                    age = value;
+                }
+            }
+        });
+        listener.Start();
+        listener.RecordObservableInstruments();
+        return age;
     }
 
     [Fact]
@@ -463,12 +514,13 @@ public sealed class OutboxRelayTests(DeviceApp app)
     private sealed class Harness : IDisposable
     {
         private readonly ServiceTokenClient _tokens;
-        private readonly OutboxMetrics _metrics = new();
+        private readonly OutboxMetrics _metrics;
 
         public Harness(DeviceApp app, Action<OutboxOptions> configure, FakeNetwork? network = null, ManualTime? time = null)
         {
             Network = network ?? new FakeNetwork();
             Time = time ?? new ManualTime();
+            _metrics = new OutboxMetrics(Time);
             var options = new OutboxOptions { RelayEnabled = false };
             configure(options);
             var auth = new ServiceAuthOptions

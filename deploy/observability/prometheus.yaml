@@ -1,0 +1,9 @@
+# Local Prometheus. Services push metrics over OTLP, so nothing is scraped.
+global:
+  evaluation_interval: 15s
+rule_files:
+  - alerts.yaml
+storage:
+  tsdb:
+    # Pushed samples from several services can arrive slightly out of order.
+    out_of_order_time_window: 5m

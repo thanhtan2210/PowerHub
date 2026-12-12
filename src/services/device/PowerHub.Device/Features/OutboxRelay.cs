@@ -60,7 +60,11 @@ public sealed class OutboxDestination
     public IList<string> EventTypes { get; } = [];
 }
 
-public sealed record DestinationBacklog(string Destination, long Pending, long DeadLettered, double OldestPendingSeconds);
+/// <param name="UndeliveredSince">
+/// When the oldest pending event occurred, or when the backlog was read if nothing was
+/// pending: the relay cannot vouch for anything that happened after it last looked.
+/// </param>
+public sealed record DestinationBacklog(string Destination, long Pending, long DeadLettered, DateTimeOffset UndeliveredSince);
 
 /// <summary>Outbox age, backlog, attempts, failures, and dead letters (INT-006).</summary>
 public sealed class OutboxMetrics : IDisposable
@@ -71,7 +75,7 @@ public sealed class OutboxMetrics : IDisposable
     private readonly Counter<long> _deadLettered;
     private IReadOnlyList<DestinationBacklog> _backlog = [];
 
-    public OutboxMetrics()
+    public OutboxMetrics(TimeProvider time)
     {
         _delivered = _meter.CreateCounter<long>("powerhub.outbox.delivered", description: "Events delivered to a destination.");
         _failed = _meter.CreateCounter<long>("powerhub.outbox.failed", description: "Delivery attempts that failed.");
@@ -86,7 +90,8 @@ public sealed class OutboxMetrics : IDisposable
             description: "Deliveries waiting for an operator.");
         _meter.CreateObservableGauge(
             "powerhub.outbox.oldest_pending_age",
-            () => _backlog.Select(b => new Measurement<double>(b.OldestPendingSeconds, Tag(b.Destination))),
+            // Measured when read, so it keeps growing if the relay itself stops working.
+            () => _backlog.Select(b => new Measurement<double>(Math.Max(0, (time.GetUtcNow() - b.UndeliveredSince).TotalSeconds), Tag(b.Destination))),
             unit: "s",
             description: "Age of the oldest event not yet delivered.");
     }
@@ -423,7 +428,7 @@ public sealed class OutboxRelay(
                 name,
                 waiting?.Count ?? 0,
                 deadLetters.FirstOrDefault(row => row.Destination == name)?.Count ?? 0,
-                waiting is null ? 0 : Math.Max(0, (now - waiting.Oldest).TotalSeconds));
+                waiting?.Oldest ?? now);
         })]);
     }
 

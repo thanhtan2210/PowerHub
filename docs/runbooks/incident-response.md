@@ -45,6 +45,21 @@ Exact response and communication times are defined with business ownership befor
 - SignalR connections, reconnects, publication delay, and user-scope failures.
 - CI/CD activity, image digests, configuration, secret, and infrastructure changes.
 
+## Outbox delivery stuck
+
+Alerts `OutboxDeliveryStuck` and `OutboxMetricMissing` ([rules](../../deploy/observability/alerts.yaml)). Events are kept, not lost: an unavailable destination never dead-letters an event ([ADR 0017](../adr/0017-outbox-delivery.md)). Until delivery resumes, the consumer does not know new or removed devices.
+
+1. Metric missing: check that Device Service runs and can export metrics.
+2. Otherwise read the failures in `device_db`:
+
+   ```sql
+   SELECT destination, last_error, count(*), max(attempts) FROM outbox_deliveries
+   WHERE delivered_at IS NULL GROUP BY 1, 2;
+   ```
+
+3. Connection failures or `5xx`: restore the consumer. `401`: compare the audience and client secret with Identity's client registration. `404`: check the destination's base address.
+4. Delivery resumes by itself, at most ten minutes after the cause is fixed. The alert resolves when the backlog is gone.
+
 ## Containment options
 
 Use only after confirming the exact scope and authorization:

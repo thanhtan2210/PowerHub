@@ -7,6 +7,12 @@
 # MQTT broker:     localhost:1883 (username = device id, password = device credential)
 name: powerhub
 
+# Metrics leave the services only when an endpoint is set; see the observability profile.
+x-telemetry-export: &telemetry-export
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+
 services:
   postgres:
     image: postgres:17.11-alpine
@@ -53,6 +59,7 @@ services:
   identity:
     build: *identity-build
     environment:
+      <<: *telemetry-export
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ConnectionStrings__IdentityDb: Host=postgres;Database=identity_db;Username=identity_svc;Password=${IDENTITY_SVC_PASSWORD}
@@ -88,6 +95,7 @@ services:
   device:
     build: *device-build
     environment:
+      <<: *telemetry-export
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ConnectionStrings__DeviceDb: Host=postgres;Database=device_db;Username=device_svc;Password=${DEVICE_SVC_PASSWORD}
@@ -130,6 +138,7 @@ services:
   telemetry:
     build: *telemetry-build
     environment:
+      <<: *telemetry-export
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ConnectionStrings__TelemetryDb: Host=postgres;Database=telemetry_db;Username=telemetry_svc;Password=${TELEMETRY_SVC_PASSWORD}
@@ -174,6 +183,21 @@ services:
       - device
       - telemetry
       - frontend
+
+  # Optional: docker compose --profile observability up -d, with OTEL_EXPORTER_OTLP_ENDPOINT
+  # set in .env. Receives metrics over OTLP and evaluates the alert rules. It stores no
+  # traces, and no Alertmanager is attached: alerts are shown at http://localhost:9090/alerts.
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --web.enable-otlp-receiver
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ../observability:/etc/prometheus:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
 
 volumes:
   postgres-data:

@@ -100,6 +100,15 @@ jobs:
             kubectl kustomize "deploy/kubernetes/$directory" > /dev/null
           done
 
+  alerts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Alert rules are valid and fire when they should
+        run: >-
+          docker run --rm -v "$PWD/deploy/observability:/rules:ro" -w /rules --entrypoint promtool
+          prom/prometheus:v3.1.0 test rules alerts.test.yaml
+
   openapi-compatibility:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
