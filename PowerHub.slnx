@@ -17,4 +17,8 @@
   <Folder Name="/tests/contract/">
     <Project Path="tests/contract/PowerHub.Contracts.Tests/PowerHub.Contracts.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/device-simulator/">
+    <Project Path="tools/device-simulator/PowerHub.DeviceSimulator/PowerHub.DeviceSimulator.csproj" />
+    <Project Path="tools/device-simulator/PowerHub.DeviceSimulator.Tests/PowerHub.DeviceSimulator.Tests.csproj" />
+  </Folder>
 </Solution>

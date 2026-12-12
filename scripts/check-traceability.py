@@ -13,6 +13,7 @@ Reference forms (separated by "; "):
   device:Class.Method     test in src/services/device/PowerHub.Device.Tests/Class.cs
   telemetry:Class.Method  test in src/services/telemetry/PowerHub.Telemetry.Tests/Class.cs
   contract:Class.Method   test in tests/contract/PowerHub.Contracts.Tests/Class.cs
+  simulator:Class.Method  test in tools/device-simulator/PowerHub.DeviceSimulator.Tests/Class.cs
   web:file#title          test title in a frontend test file under src/frontend/src
   smoke:text              check in tests/integration/staging-smoke.sh
   ci:text                 text in a workflow under .github/workflows
@@ -33,6 +34,7 @@ TEST_DIRS = {
     "identity": ROOT / "src/services/identity/PowerHub.Identity.Tests",
     "device": ROOT / "src/services/device/PowerHub.Device.Tests",
     "telemetry": ROOT / "src/services/telemetry/PowerHub.Telemetry.Tests",
+    "simulator": ROOT / "tools/device-simulator/PowerHub.DeviceSimulator.Tests",
     "contract": ROOT / "tests/contract/PowerHub.Contracts.Tests",
 }
 
