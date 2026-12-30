@@ -114,6 +114,37 @@ public sealed class MqttAuthTests(DeviceApp app)
     }
 
     [Fact]
+    public async Task A_service_connects_only_with_its_own_name_and_secret()
+    {
+        using var broker = app.CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, await AuthAsync(broker, "svc:telemetry", DeviceApp.MqttServiceSecret));
+        Assert.Equal(HttpStatusCode.Unauthorized, await AuthAsync(broker, "svc:telemetry", "wrong"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await AuthAsync(broker, "svc:other", DeviceApp.MqttServiceSecret));
+        Assert.Equal(HttpStatusCode.Unauthorized, await AuthAsync(broker, "telemetry", DeviceApp.MqttServiceSecret));
+    }
+
+    [Theory]
+    [InlineData("powerhub/v1/devices/+/telemetry", MqttAccess.Subscribe, true)]
+    [InlineData("$share/telemetry/powerhub/v1/devices/+/telemetry", MqttAccess.Subscribe, true)]
+    [InlineData("powerhub/v1/devices/0199aaaa-0000-7000-8000-000000000001/telemetry", MqttAccess.Read, true)]
+    [InlineData("powerhub/v1/devices/0199aaaa-0000-7000-8000-000000000001/telemetry", MqttAccess.Write, false)]
+    [InlineData("powerhub/v1/devices/0199aaaa-0000-7000-8000-000000000001/commands/1", MqttAccess.Write, false)]
+    [InlineData("powerhub/v1/devices/0199aaaa-0000-7000-8000-000000000001/commands/1", MqttAccess.Read, false)]
+    [InlineData("powerhub/v1/devices/+/commands/+", MqttAccess.Subscribe, false)]
+    [InlineData("$share/telemetry/powerhub/v1/devices/#", MqttAccess.Subscribe, false)]
+    [InlineData("$share//powerhub/v1/devices/+/telemetry", MqttAccess.Subscribe, false)]
+    [InlineData("#", MqttAccess.Subscribe, false)]
+    public async Task A_service_may_only_receive_its_allowed_topics(string topic, int acc, bool allowed)
+    {
+        using var broker = app.CreateClient();
+
+        var response = await broker.PostAsJsonAsync("/internal/v1/mqtt/acl", new { username = "svc:telemetry", clientid = "c", topic, acc }, Ct);
+
+        Assert.Equal(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task An_oversized_password_is_rejected()
     {
         using var owner = app.ClientFor(Guid.NewGuid());

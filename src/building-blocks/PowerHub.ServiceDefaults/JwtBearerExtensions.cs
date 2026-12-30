@@ -13,6 +13,9 @@ public sealed class AuthOptions
 {
     public const string Section = "Auth";
 
+    /// <summary>Scheme and policy for internal endpoints that only one named service may call (ADR 0015).</summary>
+    public const string ServiceScheme = "PowerHubService";
+
     /// <summary>Cluster-internal address of Identity Service's JWKS document.</summary>
     [Required]
     public string JwksUrl { get; set; } = "";
@@ -42,28 +45,47 @@ public static class JwtBearerExtensions
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<IOptions<AuthOptions>>((options, configured) =>
-            {
-                var settings = configured.Value;
-                options.MapInboundClaims = false;
-                options.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
-                    settings.JwksUrl,
-                    new JwksRetriever(),
-                    // The JWKS address is cluster-internal; public traffic terminates TLS at the ingress.
-                    new HttpDocumentRetriever { RequireHttps = settings.JwksUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) });
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidIssuer = settings.Issuer,
-                    ValidAudience = settings.Audience,
-                    ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],
-                    NameClaimType = "sub",
-                    RoleClaimType = "role",
-                    ClockSkew = TimeSpan.FromSeconds(30),
-                };
-            });
+            .Configure<IOptions<AuthOptions>>((options, configured) => Configure(options, configured.Value, configured.Value.Audience));
         builder.Services.AddAuthorization();
 
         return builder;
+    }
+
+    /// <summary>
+    /// Adds the <see cref="AuthOptions.ServiceScheme"/> scheme and policy: a service token from Identity
+    /// whose audience is this service and whose client is the expected caller. User tokens
+    /// carry another audience, so neither kind is accepted in place of the other.
+    /// Call after <see cref="AddPowerHubJwtBearer"/>.
+    /// </summary>
+    public static WebApplicationBuilder AddPowerHubServiceBearer(this WebApplicationBuilder builder, string audience, string callerClientId)
+    {
+        builder.Services.AddAuthentication().AddJwtBearer(AuthOptions.ServiceScheme);
+        builder.Services.AddOptions<JwtBearerOptions>(AuthOptions.ServiceScheme)
+            .Configure<IOptions<AuthOptions>>((options, configured) => Configure(options, configured.Value, audience));
+        builder.Services.AddAuthorizationBuilder().AddPolicy(AuthOptions.ServiceScheme, policy => policy
+            .AddAuthenticationSchemes(AuthOptions.ServiceScheme)
+            .RequireClaim("client_id", callerClientId));
+
+        return builder;
+    }
+
+    private static void Configure(JwtBearerOptions options, AuthOptions settings, string audience)
+    {
+        options.MapInboundClaims = false;
+        options.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
+            settings.JwksUrl,
+            new JwksRetriever(),
+            // The JWKS address is cluster-internal; public traffic terminates TLS at the ingress.
+            new HttpDocumentRetriever { RequireHttps = settings.JwksUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) });
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = settings.Issuer,
+            ValidAudience = audience,
+            ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],
+            NameClaimType = "sub",
+            RoleClaimType = "role",
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
     }
 
     /// <summary>Identity publishes a bare JWKS document rather than OpenID Connect discovery.</summary>

@@ -31,6 +31,9 @@ jobs:
           - name: device
             context: .
             dockerfile: src/services/device/Dockerfile
+          - name: telemetry
+            context: .
+            dockerfile: src/services/telemetry/Dockerfile
           - name: frontend
             context: src/frontend
             dockerfile: src/frontend/Dockerfile

@@ -2,6 +2,7 @@ using System.Diagnostics.Metrics;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PowerHub.Device.Data;
 
 namespace PowerHub.Device.Features;
@@ -44,8 +45,19 @@ public static class MqttAuthEndpoints
     }
 
     private static async Task<Results<Ok, UnauthorizedHttpResult>> Authenticate(
-        MqttAuthRequest request, DeviceDb db, MqttAuthMetrics metrics, CancellationToken cancellationToken)
+        MqttAuthRequest request, DeviceDb db, IOptions<MqttServiceClientOptions> services, MqttAuthMetrics metrics, CancellationToken cancellationToken)
     {
+        if (services.Value.Find(request.Username) is { } service)
+        {
+            if (request.Password is { Length: > 0 and <= DeviceSecrets.MaxLength } secret && service.Accepts(DeviceSecrets.Hash(secret)))
+            {
+                return TypedResults.Ok();
+            }
+
+            metrics.Rejected("bad_credential");
+            return TypedResults.Unauthorized();
+        }
+
         if (!Guid.TryParse(request.Username, out var deviceId)
             || string.IsNullOrEmpty(request.Password)
             || request.Password.Length > DeviceSecrets.MaxLength)
@@ -78,8 +90,13 @@ public static class MqttAuthEndpoints
     }
 
     private static async Task<Results<Ok, StatusCodeHttpResult>> Authorize(
-        MqttAclRequest request, DeviceDb db, MqttAuthMetrics metrics, CancellationToken cancellationToken)
+        MqttAclRequest request, DeviceDb db, IOptions<MqttServiceClientOptions> services, MqttAuthMetrics metrics, CancellationToken cancellationToken)
     {
+        if (services.Value.Find(request.Username) is { } service && service.IsAllowed(request.Topic, request.Acc))
+        {
+            return TypedResults.Ok();
+        }
+
         if (!Guid.TryParse(request.Username, out var deviceId)
             || !MqttTopicPolicy.IsAllowed(deviceId, request.Topic, request.Acc))
         {

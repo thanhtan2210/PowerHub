@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.powerhub.example/contracts/events/identity.user-deleted.v1.schema.json",
+  "title": "User deleted",
+  "$ref": "envelope.v1.schema.json",
+  "required": [],
+  "properties": {
+    "eventType": {
+      "const": "identity.user-deleted.v1"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "producer": {
+      "const": "identity-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^user/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "userId"
+      ],
+      "properties": {
+        "userId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

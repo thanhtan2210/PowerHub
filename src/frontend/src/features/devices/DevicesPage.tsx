@@ -1,9 +1,11 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { api, ApiError, unwrap } from '../../api/client';
 import type { components } from '../../api/device';
 import { fieldErrors, problemMessage } from '../../api/http';
 import { Field, Notice, SubmitButton } from '../../components/Form';
+import { LatestReading } from '../telemetry/LatestReading';
 
 type Device = components['schemas']['DeviceResponse'];
 type IssuedCredential = { deviceName: string; credential: string };
@@ -166,10 +168,13 @@ function DeviceCard({ device, onCredential }: { device: Device; onCredential: (i
         </form>
       ) : (
         <>
-          <h2>{device.name}</h2>
+          <h2>
+            <Link to={`/devices/${device.id}`}>{device.name}</Link>
+          </h2>
           <p className="hint">
             {device.kind} · {device.isOwner ? 'Owner' : `Shared with you (${device.permission})`}
           </p>
+          <LatestReading deviceId={device.id} only="powerW" />
           {canManage && (
             <p className="actions">
               <button type="button" className="secondary" disabled={busy} onClick={() => { setName(device.name); setEditing(true); }}>

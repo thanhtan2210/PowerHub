@@ -13,6 +13,9 @@ images:
   - name: powerhub/device
     newName: registry.invalid/powerhub/device
     newTag: unset
+  - name: powerhub/telemetry
+    newName: registry.invalid/powerhub/telemetry
+    newTag: unset
   - name: powerhub/frontend
     newName: registry.invalid/powerhub/frontend
     newTag: unset
@@ -25,6 +28,11 @@ configMapGenerator:
       - Jwt__Issuer=https://powerhub.invalid
       - Email__FrontendBaseUrl=https://powerhub.invalid
   - name: device-config
+    behavior: merge
+    literals:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Auth__Issuer=https://powerhub.invalid
+  - name: telemetry-config
     behavior: merge
     literals:
       - ASPNETCORE_ENVIRONMENT=Production

@@ -5,6 +5,7 @@ import { useProfile } from '../features/account/useProfile';
 import { ConfirmEmailPage, ForgotPasswordPage, RegisterPage, ResetPasswordPage, SignInPage } from '../features/auth/AuthPages';
 import { RequireAuth, RequirePermission } from '../features/auth/guards';
 import { DevicesPage } from '../features/devices/DevicesPage';
+import { DevicePage } from '../features/telemetry/DevicePage';
 import { useSessionStatus } from '../features/auth/session';
 
 // Administration is a separate chunk so standard users never download it (FE-PERF-001).
@@ -61,6 +62,14 @@ export function App() {
           element={
             <RequireAuth>
               <DevicesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/devices/:deviceId"
+          element={
+            <RequireAuth>
+              <DevicePage />
             </RequireAuth>
           }
         />

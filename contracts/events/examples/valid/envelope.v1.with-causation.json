@@ -1,0 +1,14 @@
+{
+  "eventId": "01991c3e-9a1b-7000-8000-000000000001",
+  "eventType": "device.removed.v1",
+  "schemaVersion": 1,
+  "occurredAt": "2026-09-12T08:30:00.1234567+00:00",
+  "producer": "device-service",
+  "subject": "device/01991c3e-9a1b-7000-8000-000000000002",
+  "correlationId": "0af7651916cd43dd8448eb211c80319c",
+  "data": {
+    "deviceId": "01991c3e-9a1b-7000-8000-000000000002"
+  },
+  "subjectRevision": 1,
+  "causationId": "01991c3e-9a1b-7000-8000-000000000009"
+}

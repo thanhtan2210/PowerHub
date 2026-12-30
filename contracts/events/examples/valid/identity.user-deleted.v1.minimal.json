@@ -1,0 +1,12 @@
+{
+  "eventId": "01991c3e-9a1b-7000-8000-000000000001",
+  "eventType": "identity.user-deleted.v1",
+  "schemaVersion": 1,
+  "occurredAt": "2026-09-12T08:30:00.1234567+00:00",
+  "producer": "identity-service",
+  "subject": "user/01991c3e-9a1b-7000-8000-000000000003",
+  "correlationId": "0af7651916cd43dd8448eb211c80319c",
+  "data": {
+    "userId": "01991c3e-9a1b-7000-8000-000000000003"
+  }
+}

@@ -4,6 +4,10 @@
 
 The simulator replaces unavailable hardware for software validation. It behaves as an external MQTT client and is not allowed to call internal service methods or write service databases.
 
+## Implementation status
+
+This is the target design. What exists today is described in the [simulator README](../../tools/device-simulator/README.md): one device, accelerated or maximum-throughput replay, and the duplicate, disorder, late, gap, malformed, and disconnect faults. Scenario files, checkpoints, step mode, and the run ledger are not built.
+
 ## Component outline
 
 ```text

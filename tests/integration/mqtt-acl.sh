@@ -10,10 +10,12 @@ GATEWAY="${GATEWAY:-http://localhost:8080}"
 MAILPIT="${MAILPIT:-http://localhost:8025}"
 BROKER_CONTAINER="${BROKER_CONTAINER:-powerhub-mqtt-1}"
 CACHE_SECONDS="${CACHE_SECONDS:-30}"
+PYTHON="${PYTHON:-python3}"
+TELEMETRY_MQTT_SECRET="${TELEMETRY_MQTT_SECRET:-$(sed -n 's/^TELEMETRY_MQTT_SECRET=//p' deploy/compose/.env)}"
 PASSWORD="correct horse battery staple"
 failures=0
 
-json() { python -c "import sys,json; print(json.load(sys.stdin)$1)"; }
+json() { "$PYTHON" -c "import sys,json; print(json.load(sys.stdin)$1)"; }
 
 check() { # check <description> <expected> <actual>
   if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1 (expected $2, got $3)"; failures=$((failures + 1)); fi
@@ -39,7 +41,7 @@ curl -fsS -o /dev/null -X POST "$GATEWAY/api/v1/auth/register" -H 'Content-Type:
   -d "{\"email\":\"$email\",\"password\":\"$PASSWORD\",\"displayName\":\"MQTT check\"}"
 token=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  token=$(MAILPIT="$MAILPIT" EMAIL="$email" python - <<'PY'
+  token=$(MAILPIT="$MAILPIT" EMAIL="$email" "$PYTHON" - <<'PY'
 import json, os, re, urllib.request
 base = os.environ["MAILPIT"]
 for message in json.load(urllib.request.urlopen(base + "/api/v1/messages?limit=50"))["messages"]:
@@ -92,6 +94,14 @@ received=$(docker exec "$BROKER_CONTAINER" sh -c "
   mosquitto_pub -h localhost -u '$a_id' -P '$a_secret' -i 'intruder-$$' -q 1 -t '$(topic "$b_id" commands/forged)' -m 'forged-by-a' 2>/dev/null
   wait" || true)
 check "A's message to B's command topic is not delivered" "" "$received"
+
+echo "--- Telemetry Service identity (ADR 0016)"
+all='powerhub/v1/devices/+/telemetry'
+check "Telemetry subscribes to all telemetry"        ok     "$(sub svc:telemetry "$TELEMETRY_MQTT_SECRET" "$all")"
+check "Telemetry subscribes through a share"         ok     "$(sub svc:telemetry "$TELEMETRY_MQTT_SECRET" "\$share/check/$all")"
+check "Telemetry subscribes to commands"             denied "$(sub svc:telemetry "$TELEMETRY_MQTT_SECRET" 'powerhub/v1/devices/+/commands/+')"
+check "Telemetry subscribes to everything"           denied "$(sub svc:telemetry "$TELEMETRY_MQTT_SECRET" '#')"
+check "Telemetry's name with a wrong secret"         denied "$(pub svc:telemetry wrong-secret "$(topic "$a_id" telemetry)")"
 
 echo "--- rotation"
 rotated=$(curl -fsS -X POST "$GATEWAY/api/v1/devices/$a_id/credentials" -H "Authorization: Bearer $access" | json "['credential']")

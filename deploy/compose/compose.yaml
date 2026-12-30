@@ -7,6 +7,12 @@
 # MQTT broker:     localhost:1883 (username = device id, password = device credential)
 name: powerhub
 
+# Metrics leave the services only when an endpoint is set; see the observability profile.
+x-telemetry-export: &telemetry-export
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+
 services:
   postgres:
     image: postgres:17.11-alpine
@@ -16,13 +22,15 @@ services:
       IDENTITY_SVC_PASSWORD: ${IDENTITY_SVC_PASSWORD}
       DEVICE_MIGRATOR_PASSWORD: ${DEVICE_MIGRATOR_PASSWORD}
       DEVICE_SVC_PASSWORD: ${DEVICE_SVC_PASSWORD}
+      TELEMETRY_MIGRATOR_PASSWORD: ${TELEMETRY_MIGRATOR_PASSWORD}
+      TELEMETRY_SVC_PASSWORD: ${TELEMETRY_SVC_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ../postgres/bootstrap.sh:/docker-entrypoint-initdb.d/bootstrap.sh:ro
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d device_db"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d telemetry_db"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -51,6 +59,7 @@ services:
   identity:
     build: *identity-build
     environment:
+      <<: *telemetry-export
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ConnectionStrings__IdentityDb: Host=postgres;Database=identity_db;Username=identity_svc;Password=${IDENTITY_SVC_PASSWORD}
@@ -60,6 +69,9 @@ services:
       Email__Port: "1025"
       Email__UseStartTls: "false"
       Email__FrontendBaseUrl: http://localhost:${GATEWAY_PORT:-8080}
+      # Device Service may request tokens for calling Telemetry Service (ADR 0015).
+      ServiceClients__Clients__device-service__SecretHashes__0: ${DEVICE_CLIENT_SECRET_SHA256:?see .env.example}
+      ServiceClients__Clients__device-service__Audiences__0: telemetry-service
     ports:
       - "127.0.0.1:5080:8080"
     depends_on:
@@ -83,16 +95,63 @@ services:
   device:
     build: *device-build
     environment:
+      <<: *telemetry-export
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ConnectionStrings__DeviceDb: Host=postgres;Database=device_db;Username=device_svc;Password=${DEVICE_SVC_PASSWORD}
       # Keys are fetched from Identity inside the Compose network, never through the gateway.
       Auth__JwksUrl: http://identity:8080/.well-known/jwks.json
       Auth__Issuer: http://localhost:${GATEWAY_PORT:-8080}
+      # The Outbox relay delivers device events to Telemetry Service (ADR 0017).
+      ServiceAuth__TokenUrl: http://identity:8080/internal/v1/oauth/token
+      ServiceAuth__ClientId: device-service
+      ServiceAuth__ClientSecret: ${DEVICE_CLIENT_SECRET:?see .env.example}
+      Outbox__Destinations__telemetry__BaseUrl: http://telemetry:8080
+      Outbox__Destinations__telemetry__Audience: telemetry-service
+      Outbox__Destinations__telemetry__EventTypes__0: device.registered.v1
+      Outbox__Destinations__telemetry__EventTypes__1: device.removed.v1
+      # Telemetry Service may receive what devices publish, and nothing else (ADR 0016).
+      Mqtt__ServiceClients__telemetry__SecretHashes__0: ${TELEMETRY_MQTT_SECRET_SHA256:?see .env.example}
+      Mqtt__ServiceClients__telemetry__Subscriptions__0: powerhub/v1/devices/+/telemetry
     ports:
       - "127.0.0.1:5081:8080"
     depends_on:
       device-migrate:
+        condition: service_completed_successfully
+      identity:
+        condition: service_started
+
+  telemetry-migrate:
+    build: &telemetry-build
+      context: ../..
+      dockerfile: src/services/telemetry/Dockerfile
+    command: ["migrate"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__TelemetryDb: Host=postgres;Database=telemetry_db;Username=telemetry_migrator;Password=${TELEMETRY_MIGRATOR_PASSWORD}
+      Auth__JwksUrl: http://identity:8080/.well-known/jwks.json
+      Auth__Issuer: http://localhost:${GATEWAY_PORT:-8080}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  telemetry:
+    build: *telemetry-build
+    environment:
+      <<: *telemetry-export
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      ConnectionStrings__TelemetryDb: Host=postgres;Database=telemetry_db;Username=telemetry_svc;Password=${TELEMETRY_SVC_PASSWORD}
+      Auth__JwksUrl: http://identity:8080/.well-known/jwks.json
+      Auth__Issuer: http://localhost:${GATEWAY_PORT:-8080}
+      Mqtt__Host: mqtt
+      Mqtt__ClientId: telemetry-1
+      Mqtt__Username: svc:telemetry
+      Mqtt__Password: ${TELEMETRY_MQTT_SECRET:?see .env.example}
+    ports:
+      - "127.0.0.1:5082:8080"
+    depends_on:
+      telemetry-migrate:
         condition: service_completed_successfully
       identity:
         condition: service_started
@@ -122,7 +181,23 @@ services:
     depends_on:
       - identity
       - device
+      - telemetry
       - frontend
+
+  # Optional: docker compose --profile observability up -d, with OTEL_EXPORTER_OTLP_ENDPOINT
+  # set in .env. Receives metrics over OTLP and evaluates the alert rules. It stores no
+  # traces, and no Alertmanager is attached: alerts are shown at http://localhost:9090/alerts.
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --web.enable-otlp-receiver
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ../observability:/etc/prometheus:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
 
 volumes:
   postgres-data:

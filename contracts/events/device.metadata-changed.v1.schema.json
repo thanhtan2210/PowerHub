@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.powerhub.example/contracts/events/device.metadata-changed.v1.schema.json",
+  "title": "Device metadata changed",
+  "$ref": "envelope.v1.schema.json",
+  "required": [
+    "subjectRevision"
+  ],
+  "properties": {
+    "eventType": {
+      "const": "device.metadata-changed.v1"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "producer": {
+      "const": "device-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^device/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "deviceId",
+        "name"
+      ],
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

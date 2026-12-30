@@ -10,7 +10,15 @@
     <Project Path="src/services/identity/PowerHub.Identity/PowerHub.Identity.csproj" />
     <Project Path="src/services/identity/PowerHub.Identity.Tests/PowerHub.Identity.Tests.csproj" />
   </Folder>
+  <Folder Name="/services/telemetry/">
+    <Project Path="src/services/telemetry/PowerHub.Telemetry/PowerHub.Telemetry.csproj" />
+    <Project Path="src/services/telemetry/PowerHub.Telemetry.Tests/PowerHub.Telemetry.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/contract/">
     <Project Path="tests/contract/PowerHub.Contracts.Tests/PowerHub.Contracts.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/device-simulator/">
+    <Project Path="tools/device-simulator/PowerHub.DeviceSimulator/PowerHub.DeviceSimulator.csproj" />
+    <Project Path="tools/device-simulator/PowerHub.DeviceSimulator.Tests/PowerHub.DeviceSimulator.Tests.csproj" />
   </Folder>
 </Solution>

@@ -7,7 +7,10 @@
 # Against another server, supply an administrative connection through the standard
 # libpq variables (PGHOST, PGUSER, PGPASSWORD, PGSSLMODE) and the role passwords:
 #   IDENTITY_MIGRATOR_PASSWORD, IDENTITY_SVC_PASSWORD,
-#   DEVICE_MIGRATOR_PASSWORD, DEVICE_SVC_PASSWORD
+#   DEVICE_MIGRATOR_PASSWORD, DEVICE_SVC_PASSWORD,
+#   TELEMETRY_MIGRATOR_PASSWORD, TELEMETRY_SVC_PASSWORD
+# Name services as arguments to add only those to a server that already has the others:
+#   sh bootstrap.sh telemetry
 # It is not idempotent: it stops at the first object that already exists.
 set -eu
 
@@ -42,5 +45,12 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 SQL
 }
 
-create_service_database identity "$IDENTITY_MIGRATOR_PASSWORD" "$IDENTITY_SVC_PASSWORD"
-create_service_database device "$DEVICE_MIGRATOR_PASSWORD" "$DEVICE_SVC_PASSWORD"
+[ "$#" -gt 0 ] || set -- identity device telemetry
+for service in "$@"; do
+  case "$service" in
+    identity) create_service_database identity "$IDENTITY_MIGRATOR_PASSWORD" "$IDENTITY_SVC_PASSWORD" ;;
+    device) create_service_database device "$DEVICE_MIGRATOR_PASSWORD" "$DEVICE_SVC_PASSWORD" ;;
+    telemetry) create_service_database telemetry "$TELEMETRY_MIGRATOR_PASSWORD" "$TELEMETRY_SVC_PASSWORD" ;;
+    *) echo "Unknown service: $service" >&2; exit 1 ;;
+  esac
+done

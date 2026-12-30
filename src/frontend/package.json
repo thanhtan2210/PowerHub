@@ -9,14 +9,14 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
-    "generate:api": "openapi-typescript ../../contracts/openapi/identity.json -o src/api/identity.d.ts && openapi-typescript ../../contracts/openapi/device.json -o src/api/device.d.ts"
+    "generate:api": "openapi-typescript ../../contracts/openapi/identity.json -o src/api/identity.d.ts && openapi-typescript ../../contracts/openapi/device.json -o src/api/device.d.ts && openapi-typescript ../../contracts/openapi/telemetry.json -o src/api/telemetry.d.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.104.0",
     "openapi-fetch": "0.17.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-router": "8.4.0"
+    "react-router": "8.5.4"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

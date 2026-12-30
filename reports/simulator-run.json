@@ -1,0 +1,22 @@
+{
+  "run": "first-1797055556-1631",
+  "dataset": "uci-appliances-energy",
+  "startedAt": "2026-12-12T06:06:01.8473024+00:00",
+  "durationSeconds": 31.7,
+  "speed": 6000,
+  "faults": {
+    "duplicates": 10,
+    "malformed": 8,
+    "late": 12,
+    "dropped": 6,
+    "disconnects": 2,
+    "seed": 1
+  },
+  "sourceRows": 288,
+  "uniqueReadingsSent": 282,
+  "messagesSent": 300,
+  "acknowledgedByBroker": 300,
+  "storedBefore": 0,
+  "storedAfter": 282,
+  "newlyStored": 282
+}

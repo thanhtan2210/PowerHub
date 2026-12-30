@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -24,6 +25,8 @@ public sealed class DeviceApp : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private const string Issuer = "https://identity.test";
     private const string Audience = "powerhub-api";
+
+    public const string MqttServiceSecret = "telemetry-broker-secret";
 
     private readonly string _server =
         Environment.GetEnvironmentVariable("POWERHUB_TEST_POSTGRES")
@@ -86,6 +89,8 @@ public sealed class DeviceApp : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:DeviceDb", $"{_server};Database={_database}");
         builder.UseSetting("Auth:JwksUrl", "https://identity.test/.well-known/jwks.json");
         builder.UseSetting("Auth:Issuer", Issuer);
+        builder.UseSetting("Mqtt:ServiceClients:telemetry:SecretHashes:0", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(MqttServiceSecret))));
+        builder.UseSetting("Mqtt:ServiceClients:telemetry:Subscriptions:0", "powerhub/v1/devices/+/telemetry");
 
         // Stands in for the JWKS download: the service receives the public key only.
         var published = new OpenIdConnectConfiguration();

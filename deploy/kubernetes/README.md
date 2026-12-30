@@ -8,13 +8,13 @@ kubectl kustomize deploy/kubernetes/overlays/staging   # render and review
 
 ## Status
 
-These manifests render and are structurally validated in CI, but **have not been applied to a cluster**. The provider decisions in the [implementation plan](../../docs/roadmap/implementation-plan.md#pre-implementation-decisions) are still open, so every provider-specific value is a placeholder under the reserved `.invalid` domain:
+These manifests render and are structurally validated in CI. The `staging` overlay and `platform/staging` run on the interim workstation cluster of [ADR 0014](../../docs/adr/0014-workstation-staging.md), which sets real values for that environment; see the [staging runbook](../../docs/operations/staging-runbook.md). The `production` overlay has not been applied to a cluster. The provider decisions in the [implementation plan](../../docs/roadmap/implementation-plan.md#pre-implementation-decisions) are still open, so in the base and the production overlay every provider-specific value is a placeholder under the reserved `.invalid` domain:
 
 | Placeholder | Decided by |
 | --- | --- |
 | `registry.invalid/...` image names and the `unset` tag | Container registry choice; the pipeline sets digests |
 | `*.powerhub.invalid` hosts, `powerhub-tls`, missing `ingressClassName` | DNS, certificate, and ingress choice |
-| `identity-secrets`, `device-secrets`, `identity-signing-key` Secrets | Secret manager and workload identity choice |
+| `identity-secrets`, `device-secrets`, `telemetry-secrets`, `identity-signing-key` Secrets | Secret manager and workload identity choice |
 | Unrestricted destination in `identity-egress` | Managed PostgreSQL and email provider address ranges |
 
 ## Secrets the cluster must provide
@@ -27,6 +27,7 @@ Nothing secret is stored in this repository. The selected secret manager must ma
 | `identity-secrets` | `migrator-connection-string` | Connection string for the `identity_migrator` role (schema owner) |
 | `identity-secrets` | `smtp-password` | Optional SMTP credential |
 | `device-secrets` | `runtime-connection-string`, `migrator-connection-string` | Connection strings for `device_svc` and `device_migrator` |
+| `telemetry-secrets` | `runtime-connection-string`, `migrator-connection-string` | Connection strings for `telemetry_svc` and `telemetry_migrator` |
 | `identity-signing-key` | `current.pem` | ECDSA P-256 private key in PEM format |
 
 Generate a signing key with `openssl ecparam -name prime256v1 -genkey -noout -out current.pem`.
@@ -36,7 +37,7 @@ Generate a signing key with `openssl ecparam -name prime256v1 -genkey -noout -ou
 ## Release order
 
 1. Set image digests in the overlay.
-2. `kubectl delete job identity-migrate device-migrate --ignore-not-found`, apply, and wait for the Jobs to complete. Stop the release if it fails (INF-MIG-005).
+2. `kubectl delete job identity-migrate device-migrate telemetry-migrate --ignore-not-found`, apply, and wait for the Jobs to complete. Stop the release if it fails (INF-MIG-005).
 3. Roll out the Deployments and wait for readiness.
 4. Run smoke tests against the public origin.
 

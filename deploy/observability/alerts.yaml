@@ -1,0 +1,24 @@
+# Alert rules in Prometheus format; tested by alerts.test.yaml.
+groups:
+  - name: outbox
+    rules:
+      # An unavailable destination never dead-letters an event (ADR 0017), so a growing age
+      # is the only sign of an outage or a wrong address, audience, or secret.
+      - alert: OutboxDeliveryStuck
+        expr: max by (destination) (powerhub_outbox_oldest_pending_age_seconds) > 300
+        for: 5m
+        labels:
+          severity: high
+        annotations:
+          summary: "Events to {{ $labels.destination }} have waited {{ $value | humanizeDuration }}."
+          runbook: docs/runbooks/incident-response.md#outbox-delivery-stuck
+
+      # A dead relay reports no age at all.
+      - alert: OutboxMetricMissing
+        expr: absent(powerhub_outbox_oldest_pending_age_seconds)
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "Device Service reports no Outbox backlog: the relay or the metrics pipeline is down."
+          runbook: docs/runbooks/incident-response.md#outbox-delivery-stuck

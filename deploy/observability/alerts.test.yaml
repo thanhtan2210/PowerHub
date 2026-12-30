@@ -1,0 +1,42 @@
+# promtool test rules alerts.test.yaml
+rule_files:
+  - alerts.yaml
+evaluation_interval: 1m
+tests:
+  - name: an outage fires after the age has passed five minutes for five minutes, then resolves
+    interval: 1m
+    input_series:
+      - series: powerhub_outbox_oldest_pending_age_seconds{destination="telemetry", instance="a"}
+        values: 0+60x15 0x10
+    alert_rule_test:
+      - { eval_time: 10m, alertname: OutboxDeliveryStuck, exp_alerts: [] }
+      - eval_time: 12m
+        alertname: OutboxDeliveryStuck
+        exp_alerts:
+          - exp_labels: { severity: high, destination: telemetry }
+            exp_annotations:
+              summary: "Events to telemetry have waited 12m 0s."
+              runbook: docs/runbooks/incident-response.md#outbox-delivery-stuck
+      - { eval_time: 17m, alertname: OutboxDeliveryStuck, exp_alerts: [] }
+
+  - name: normal delivery stays quiet
+    interval: 1m
+    input_series:
+      - series: powerhub_outbox_oldest_pending_age_seconds{destination="telemetry", instance="a"}
+        values: 2x30
+    alert_rule_test:
+      - { eval_time: 30m, alertname: OutboxDeliveryStuck, exp_alerts: [] }
+      - { eval_time: 30m, alertname: OutboxMetricMissing, exp_alerts: [] }
+
+  - name: a missing metric fires
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - { eval_time: 9m, alertname: OutboxMetricMissing, exp_alerts: [] }
+      - eval_time: 11m
+        alertname: OutboxMetricMissing
+        exp_alerts:
+          - exp_labels: { severity: high }
+            exp_annotations:
+              summary: "Device Service reports no Outbox backlog: the relay or the metrics pipeline is down."
+              runbook: docs/runbooks/incident-response.md#outbox-delivery-stuck

@@ -102,7 +102,7 @@ public static class DeviceEndpoints
         db.Members.Add(member);
         var secret = AddCredential(db, device.Id, now);
         changes.Audit(AuditActions.Registered, device.Id, userId);
-        changes.Publish(EventTypes.Registered, device.Id, new { deviceId = device.Id, ownerUserId = userId, kind = device.Kind });
+        changes.Publish(EventTypes.Registered, device, new { deviceId = device.Id, ownerUserId = userId, kind = device.Kind });
         await db.SaveChangesAsync(cancellationToken);
 
         SetETag(http, device);
@@ -150,7 +150,7 @@ public static class DeviceEndpoints
         device.Name = request.Name.Trim();
         device.Version++;
         changes.Audit(AuditActions.Updated, device.Id, userId);
-        changes.Publish(EventTypes.MetadataChanged, device.Id, new { deviceId = device.Id, name = device.Name });
+        changes.Publish(EventTypes.MetadataChanged, device, new { deviceId = device.Id, name = device.Name });
 
         try
         {
@@ -186,7 +186,7 @@ public static class DeviceEndpoints
         device.Version++;
         await RevokeCredentialsAsync(db, device.Id, now, cancellationToken);
         changes.Audit(AuditActions.Removed, device.Id, userId);
-        changes.Publish(EventTypes.Removed, device.Id, new { deviceId = device.Id });
+        changes.Publish(EventTypes.Removed, device, new { deviceId = device.Id });
 
         try
         {
