@@ -80,6 +80,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t powerhub/${{ matrix.name }}:${{ github.sha }} -f ${{ matrix.dockerfile }} ${{ matrix.context }}
+      - name: Frontend image serves pages as a non-root user on a read-only filesystem
+        if: matrix.name == 'frontend'
+        run: |
+          docker run -d --name frontend --user 101 --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -p 8080:8080 powerhub/frontend:${{ github.sha }}
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8080/healthz \
+            || { docker logs frontend; exit 1; }
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          docker rm -f frontend
       - name: Scan image for Critical and High vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
